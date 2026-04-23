@@ -1,0 +1,19 @@
+fileFormatVersion: 2
+guid: f8f0553d8b63949dbbd6fb4dfcea4774
+timeCreated: 1441062680
+licenseType: Store
+MonoImporter:
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/Scripts/Geom/PolygonClipping/Polygon.cs
+  uploadId: 830606

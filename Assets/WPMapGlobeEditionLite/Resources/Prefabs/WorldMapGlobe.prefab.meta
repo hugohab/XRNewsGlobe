@@ -1,0 +1,25 @@
+fileFormatVersion: 2
+guid: 970d37e15aa5940cd95073db97338118
+labels:
+- Map
+- World
+- Political
+- Geography
+- Frontiers
+- Cities
+- Capitals
+- Cartography
+- Earth
+timeCreated: 1436895318
+licenseType: Store
+NativeFormatImporter:
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/Resources/Prefabs/WorldMapGlobe.prefab
+  uploadId: 830606

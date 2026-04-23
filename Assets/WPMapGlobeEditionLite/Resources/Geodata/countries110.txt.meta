@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 1d806b923005f48be8e37eb01a67c268
+timeCreated: 1444839519
+licenseType: Store
+TextScriptImporter:
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/Resources/Geodata/countries110.txt
+  uploadId: 830606

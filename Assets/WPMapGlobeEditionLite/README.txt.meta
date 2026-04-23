@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 883a6d01196494d929ce8b88376fe101
+timeCreated: 1437611714
+licenseType: Store
+TextScriptImporter:
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/README.txt
+  uploadId: 830606

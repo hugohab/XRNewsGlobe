@@ -1,0 +1,19 @@
+fileFormatVersion: 2
+guid: 06dddb1283f9d42b1a068cb44ea672df
+timeCreated: 1444393969
+licenseType: Store
+MonoImporter:
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/Scripts/Core/MiscVector.cs
+  uploadId: 830606

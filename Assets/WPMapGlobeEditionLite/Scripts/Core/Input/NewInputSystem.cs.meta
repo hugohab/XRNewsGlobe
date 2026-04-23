@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: c680ad9d63d9d460dbbdc67d4eaa4133
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/Scripts/Core/Input/NewInputSystem.cs
+  uploadId: 830606

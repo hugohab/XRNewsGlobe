@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 24fdfce50b9c249b7803b4a2860f25aa
+timeCreated: 1438181882
+licenseType: Store
+NativeFormatImporter:
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/Demo/Resources/CityCircle.prefab
+  uploadId: 830606

@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: cf5170e10596044f58c4fd762ff86d5a
+timeCreated: 1444839519
+licenseType: Store
+TextScriptImporter:
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/Resources/Geodata/cities50.txt
+  uploadId: 830606

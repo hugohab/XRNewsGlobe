@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: f981d766265654cf4b7208fca3ede3d0
+timeCreated: 1441223576
+licenseType: Store
+TextScriptImporter:
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/Scripts/PolyTri/README.txt
+  uploadId: 830606

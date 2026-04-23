@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: ecd41203af02a45519ab14138062e772
+timeCreated: 1438846581
+licenseType: Store
+ShaderImporter:
+  defaultTextures: []
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/Resources/Shaders/UnlitSingleColorCursor.shader
+  uploadId: 830606

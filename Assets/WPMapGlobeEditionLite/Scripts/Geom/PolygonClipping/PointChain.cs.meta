@@ -1,0 +1,19 @@
+fileFormatVersion: 2
+guid: 7d3342a6745434ec6a8e2cbdebed3827
+timeCreated: 1442222459
+licenseType: Store
+MonoImporter:
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/Scripts/Geom/PolygonClipping/PointChain.cs
+  uploadId: 830606

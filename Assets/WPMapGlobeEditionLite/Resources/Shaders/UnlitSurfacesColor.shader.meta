@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 676044f55635b4d739c954975be9332f
+timeCreated: 1439039443
+licenseType: Store
+ShaderImporter:
+  defaultTextures: []
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/Resources/Shaders/UnlitSurfacesColor.shader
+  uploadId: 830606

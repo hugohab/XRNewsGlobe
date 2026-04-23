@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 98a7245de43334ae9bc06a4befcab4d2
+timeCreated: 1442434459
+licenseType: Store
+NativeFormatImporter:
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/Resources/Materials/Marker.mat
+  uploadId: 830606

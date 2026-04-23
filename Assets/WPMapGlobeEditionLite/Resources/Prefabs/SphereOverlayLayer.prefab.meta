@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 909a05215babb4fc2a856927b25db4ce
+timeCreated: 1438671946
+licenseType: Store
+NativeFormatImporter:
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/Resources/Prefabs/SphereOverlayLayer.prefab
+  uploadId: 830606

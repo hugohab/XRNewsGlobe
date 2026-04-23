@@ -1,0 +1,19 @@
+fileFormatVersion: 2
+guid: 9858eb8ed0a7a4324ade9539e4ce1f97
+timeCreated: 1437936181
+licenseType: Store
+MonoImporter:
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 48429
+  packageName: World Map Globe Starter Edition
+  packageVersion: 6.0
+  assetPath: Assets/WPMapGlobeEditionLite/Scripts/Core/Province.cs
+  uploadId: 830606
