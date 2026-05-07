@@ -1,0 +1,96 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9dea8242e1ff4c76ac8a10184adcd36c, type: 3}
+  m_Name: CountryCodeTable
+  m_EditorClassIdentifier:
+  entries:
+  - globeCountryName: Australia
+    isoCode: au
+    languageCode: en
+  - globeCountryName: Brazil
+    isoCode: br
+    languageCode: pt
+  - globeCountryName: Canada
+    isoCode: ca
+    languageCode: en
+  - globeCountryName: China
+    isoCode: cn
+    languageCode: zh
+  - globeCountryName: Egypt
+    isoCode: eg
+    languageCode: ar
+  - globeCountryName: France
+    isoCode: fr
+    languageCode: fr
+  - globeCountryName: Germany
+    isoCode: de
+    languageCode: de
+  - globeCountryName: Greece
+    isoCode: gr
+    languageCode: el
+  - globeCountryName: India
+    isoCode: in
+    languageCode: en
+  - globeCountryName: Ireland
+    isoCode: ie
+    languageCode: en
+  - globeCountryName: Israel
+    isoCode: il
+    languageCode: he
+  - globeCountryName: Italy
+    isoCode: it
+    languageCode: it
+  - globeCountryName: Japan
+    isoCode: jp
+    languageCode: ja
+  - globeCountryName: Netherlands
+    isoCode: nl
+    languageCode: nl
+  - globeCountryName: Norway
+    isoCode: no
+    languageCode: no
+  - globeCountryName: Pakistan
+    isoCode: pk
+    languageCode: en
+  - globeCountryName: Peru
+    isoCode: pe
+    languageCode: es
+  - globeCountryName: Philippines
+    isoCode: ph
+    languageCode: en
+  - globeCountryName: Portugal
+    isoCode: pt
+    languageCode: pt
+  - globeCountryName: Romania
+    isoCode: ro
+    languageCode: ro
+  - globeCountryName: Russia
+    isoCode: ru
+    languageCode: ru
+  - globeCountryName: Spain
+    isoCode: es
+    languageCode: es
+  - globeCountryName: Sweden
+    isoCode: se
+    languageCode: sv
+  - globeCountryName: Switzerland
+    isoCode: ch
+    languageCode: de
+  - globeCountryName: Ukraine
+    isoCode: ua
+    languageCode: uk
+  - globeCountryName: United Kingdom
+    isoCode: gb
+    languageCode: en
+  - globeCountryName: United States of America
+    isoCode: us
+    languageCode: en
