@@ -21,7 +21,7 @@ namespace XRNewsGlobe.News
             client = GetComponent<NewsClient>();
             if (globe == null)
             {
-                globe = FindFirstObjectByType<WorldMapGlobe>();
+                globe = FindAnyObjectByType<WorldMapGlobe>();
             }
         }
 
