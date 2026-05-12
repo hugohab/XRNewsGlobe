@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Net.NetworkInformation;
 using Unity.VisualScripting;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.XR.Haptics;
 using UnityEngine.XR;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
@@ -18,6 +19,8 @@ namespace WPM
 
         private bool isHovering = false;
         private bool isGrabbing = false;
+        private bool isHoveringPanel = false;
+        private bool isGrabbingPanel = false;
         private int HighlightedCountryIndex = -1;
 
         private float GripStartTime;
@@ -28,11 +31,16 @@ namespace WPM
         public float RaycastDistance = 30f;
         public float RotationSensitivity = 10f;
         public Color HighlightColor = Color.cyan;
+        public float PanelSpawnDistance = 1.5f;
 
         private InputDevice rightHandDevice;
 
+        private Vector3 panelGrabOffset;
+        private Quaternion panelGrabRotationOffset;
 
-        public NewsPanel panel;
+        private NewsPanel panel;
+
+        public GameObject PanelPrefab;
 
         private void Awake()
         {
@@ -40,10 +48,6 @@ namespace WPM
             Globe.enableCountryHighlight = false;
             Actions = new XRActions();
             Actions.XRIRightInteraction.Enable();
-            foreach (Country country in Globe.countries)
-            {
-                Debug.Log("name: " + country.name + " index: " + Globe.GetCountryIndex(country.name));
-            }
         }
         private void Start()
         {
@@ -55,6 +59,7 @@ namespace WPM
             Transform origin = raycast.rayOriginTransform;
             Ray ray = new Ray(origin.position, origin.forward);
             isHovering = Physics.Raycast(ray, out RaycastHit hit, RaycastDistance, 1 << 3); // 3 is the rotation layer
+            isHoveringPanel = Physics.Raycast(ray, out RaycastHit panelHit, RaycastDistance, 1 << 7); // 7 is the panel-grab layer
             Vector2 RotationPlaneHit = Vector2.zero;
             if (isHovering)
             {
@@ -62,46 +67,89 @@ namespace WPM
                 RotationPlaneHit = new Vector2(local.x, local.z);
             }
 
-
-            if (Actions.XRIRightInteraction.Activate.WasReleasedThisFrame() && !isGrabbing)
+            if (Actions.XRIRightInteraction.Activate.WasReleasedThisFrame())
             {
-                Globe.GetCountryIndex(ray, out int countryIndex, out int regionIndex);
-                if (countryIndex != -1)
-                {   
-                    if (HighlightedCountryIndex == -1)
-                    {
-                        Globe.ToggleCountrySurface(countryIndex, true, HighlightColor);
-                        HighlightedCountryIndex = countryIndex;
-                    }
-                    if (HighlightedCountryIndex != countryIndex)
-                    {
-                        Globe.ToggleCountrySurface(countryIndex, true, HighlightColor);
-                        Globe.ToggleCountrySurface(HighlightedCountryIndex, false, HighlightColor);
-                        HighlightedCountryIndex = countryIndex;
-                    }
-                    panel.CountryIndex = countryIndex;
-                }
+                isGrabbingPanel = false;
             }
-
-
-            GripStartTime = Actions.XRIRightInteraction.Activate.WasPressedThisFrame() ? Time.time : GripStartTime;
-            if (Actions.XRIRightInteraction.Activate.IsPressed() && isHovering)
+            // Block other actions if hovering over UI + UI interaction logic
+            if (raycast.TryGetCurrentUIRaycastResult(out RaycastResult UIHit))
             {
-                if (Time.time - GripStartTime > GrabThreshold)
-                {
-                    if (!isGrabbing)
-                    {
-                        PreviousPoint = RotationPlaneHit;
-                        rightHandDevice.SendHapticImpulse(0u, 0.4f, 0.1f);
-                    }
-                    isGrabbing = true;
-                    Rotate(RotationPlaneHit);
-                }
-            }
-            else {
                 isGrabbing = false;
-                PreviousPoint = Vector2.zero;
+                isHovering = false;
+                if (isHoveringPanel && Actions.XRIRightInteraction.Activate.IsPressed() && !isGrabbingPanel)
+                {
+                    Transform hand = raycast.transform;
+                    panelGrabOffset = Quaternion.Inverse(hand.rotation) * (panel.transform.position - hand.position);
+                    panelGrabRotationOffset = Quaternion.Inverse(hand.rotation) * panel.transform.rotation;
+                    isGrabbingPanel = true;
+                }
+                if (isGrabbingPanel)
+                {
+                    Transform hand = raycast.transform;
+                    panel.transform.position = hand.position + hand.rotation * panelGrabOffset;
+                    panel.transform.rotation = hand.rotation * panelGrabRotationOffset;
+                }
             }
+            else
+            {
+                //CountrySelection logic
+                if (Actions.XRIRightInteraction.Activate.WasReleasedThisFrame() && !isGrabbing)
+                {
+                    Globe.GetCountryIndex(ray, out int countryIndex, out int regionIndex);
+                    if (countryIndex != -1)
+                    {
+                        Physics.Raycast(ray, out RaycastHit globehit, RaycastDistance, 1 << 5);
+                        Vector3 hitpoint = globehit.point;
+                        if (HighlightedCountryIndex == -1)
+                        {
+                            Globe.ToggleCountrySurface(countryIndex, true, HighlightColor);
+                            HighlightedCountryIndex = countryIndex;
+                        }
+                        if (HighlightedCountryIndex != countryIndex)
+                        {
+                            Globe.ToggleCountrySurface(countryIndex, true, HighlightColor);
+                            Globe.ToggleCountrySurface(HighlightedCountryIndex, false, HighlightColor);
+                            HighlightedCountryIndex = countryIndex;
+                        }
+                        if (!NewsPanel.panelActive)
+                        {
+                            InstantiateNewsPanel(Globe.countries[countryIndex].name, hitpoint);
+                        }
+                        panel.CountryIndex = countryIndex;
+                        panel.SetInformation(Globe.countries[countryIndex].name, Globe.countries[countryIndex].name);
+                    }
+                }
+
+                //Country rotation logic
+                GripStartTime = Actions.XRIRightInteraction.Activate.WasPressedThisFrame() ? Time.time : GripStartTime;
+                if (Actions.XRIRightInteraction.Activate.IsPressed() && isHovering)
+                {
+                    if (Time.time - GripStartTime > GrabThreshold)
+                    {
+                        if (!isGrabbing)
+                        {
+                            PreviousPoint = RotationPlaneHit;
+                            rightHandDevice.SendHapticImpulse(0u, 0.4f, 0.1f);
+                        }
+                        isGrabbing = true;
+                        Rotate(RotationPlaneHit);
+                    }
+                }
+                else
+                {
+                    isGrabbing = false;
+                    PreviousPoint = Vector2.zero;
+                }
+            }
+            
+        }
+
+        private void InstantiateNewsPanel(string country, Vector3 hitpoint)
+        {
+            Vector3 SpawnPoint = (hitpoint - Globe.transform.position).normalized * PanelSpawnDistance + Globe.transform.position;
+            panel = Instantiate(PanelPrefab, SpawnPoint, Quaternion.LookRotation(SpawnPoint - Camera.main.transform.position)).GetComponent<NewsPanel>();
+            panel.CountryIndex = Globe.GetCountryIndex(country);
+            NewsPanel.panelActive = true;
         }
 
 
