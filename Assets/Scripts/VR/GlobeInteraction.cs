@@ -17,7 +17,7 @@ namespace WPM
         private bool DevicesFound = false;
 
         private bool isHovering = false;
-        private bool grabbed = false;
+        private bool isGrabbing = false;
 
         private float GripStartTime;
         private Vector2 PreviousPoint = Vector2.zero;
@@ -45,29 +45,42 @@ namespace WPM
         {
             isHovering = false;
             Transform origin = raycast.rayOriginTransform;
-            isHovering = Physics.Raycast(origin.position, origin.forward, out RaycastHit hit, RaycastDistance, 1 << 3); // 3 is the rotation layer
+            Ray ray = new Ray(origin.position, origin.forward);
+            isHovering = Physics.Raycast(ray, out RaycastHit hit, RaycastDistance, 1 << 3); // 3 is the rotation layer
             Vector2 RotationPlaneHit = Vector2.zero;
             if (isHovering)
             {
                 Vector3 local = hit.collider.transform.InverseTransformPoint(hit.point);
                 RotationPlaneHit = new Vector2(local.x, local.z);
             }
+
+
+            if (Actions.XRIRightInteraction.Activate.WasReleasedThisFrame() && !isGrabbing)
+            {
+                Globe.GetCountryIndex(ray, out int countryIndex, out int regionIndex);
+                if (countryIndex != -1)
+                {
+                    Globe.ToggleCountryRegionSurfaceHighlight(countryIndex, regionIndex, Color.red, false);
+                }
+            }
+
+
             GripStartTime = Actions.XRIRightInteraction.Activate.WasPressedThisFrame() ? Time.time : GripStartTime;
             if (Actions.XRIRightInteraction.Activate.IsPressed() && isHovering)
             {
                 if (Time.time - GripStartTime > GrabThreshold)
                 {
-                    if (!grabbed)
+                    if (!isGrabbing)
                     {
                         PreviousPoint = RotationPlaneHit;
                         rightHandDevice.SendHapticImpulse(0u, 0.4f, 0.1f);
                     }
-                    grabbed = true;
+                    isGrabbing = true;
                     Rotate(RotationPlaneHit);
                 }
             }
             else {
-                grabbed = false;
+                isGrabbing = false;
                 PreviousPoint = Vector2.zero;
             }
         }
