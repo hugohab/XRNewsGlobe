@@ -138,9 +138,9 @@ namespace WPM
             while (elapsed < duration)
             {
                 float t = elapsed / duration;
+                t = Mathf.SmoothStep(0f, 1f, t); // Smooth interpolation
 
-                Globe.transform.rotation =
-                    Quaternion.Slerp(initialRotation, targetRotation, t);
+                Globe.transform.rotation = Quaternion.Slerp(initialRotation, targetRotation, t);
 
                 elapsed += Time.deltaTime;
 
