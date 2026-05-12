@@ -18,6 +18,7 @@ namespace WPM
 
         private bool isHovering = false;
         private bool isGrabbing = false;
+        private int HighlightedCountryIndex = -1;
 
         private float GripStartTime;
         private Vector2 PreviousPoint = Vector2.zero;
@@ -29,6 +30,8 @@ namespace WPM
 
         private InputDevice rightHandDevice;
 
+        
+
 
         private void Awake()
         {
@@ -36,6 +39,10 @@ namespace WPM
             Globe.enableCountryHighlight = false;
             Actions = new XRActions();
             Actions.XRIRightInteraction.Enable();
+            foreach (Country country in Globe.countries)
+            {
+                Debug.Log("name: " + country.name + " index: " + Globe.GetCountryIndex(country.name));
+            }
         }
         private void Start()
         {
@@ -59,8 +66,18 @@ namespace WPM
             {
                 Globe.GetCountryIndex(ray, out int countryIndex, out int regionIndex);
                 if (countryIndex != -1)
-                {
-                    Globe.ToggleCountryRegionSurfaceHighlight(countryIndex, regionIndex, Color.red, false);
+                {   
+                    if (HighlightedCountryIndex == -1)
+                    {
+                        Globe.ToggleCountrySurface(countryIndex, true, Color.red);
+                        HighlightedCountryIndex = countryIndex;
+                    }
+                    if (HighlightedCountryIndex != countryIndex)
+                    {
+                        Globe.ToggleCountrySurface(countryIndex, true, Color.red);
+                        Globe.ToggleCountrySurface(HighlightedCountryIndex, false, Color.red);
+                        HighlightedCountryIndex = countryIndex;
+                    }
                 }
             }
 
