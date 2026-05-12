@@ -27,11 +27,12 @@ namespace WPM
         public float GrabThreshold = 0.15f;
         public float RaycastDistance = 30f;
         public float RotationSensitivity = 10f;
+        public Color HighlightColor = Color.cyan;
 
         private InputDevice rightHandDevice;
 
-        
 
+        public NewsPanel panel;
 
         private void Awake()
         {
@@ -69,15 +70,16 @@ namespace WPM
                 {   
                     if (HighlightedCountryIndex == -1)
                     {
-                        Globe.ToggleCountrySurface(countryIndex, true, Color.red);
+                        Globe.ToggleCountrySurface(countryIndex, true, HighlightColor);
                         HighlightedCountryIndex = countryIndex;
                     }
                     if (HighlightedCountryIndex != countryIndex)
                     {
-                        Globe.ToggleCountrySurface(countryIndex, true, Color.red);
-                        Globe.ToggleCountrySurface(HighlightedCountryIndex, false, Color.red);
+                        Globe.ToggleCountrySurface(countryIndex, true, HighlightColor);
+                        Globe.ToggleCountrySurface(HighlightedCountryIndex, false, HighlightColor);
                         HighlightedCountryIndex = countryIndex;
                     }
+                    panel.CountryIndex = countryIndex;
                 }
             }
 
