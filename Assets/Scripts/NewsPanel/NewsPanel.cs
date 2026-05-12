@@ -22,10 +22,12 @@ namespace WPM
         public Transform Pin;
 
         private WorldMapGlobe Globe;
+        private LineRenderer LineRenderer;
 
         private void Awake()
         {
             Globe = WorldMapGlobe.instance;
+            LineRenderer = GetComponent<LineRenderer>();
         }
 
         private void Update()
@@ -33,7 +35,9 @@ namespace WPM
             if (CountryIndex != -1)
             {
                 CountryCenter = Globe.countries[CountryIndex].center;
-                Pin.position = CountryCenter;
+                Pin.position = Globe.transform.TransformPoint(CountryCenter);
+                LineRenderer.SetPosition(0, Pin.position);
+                LineRenderer.SetPosition(1, Right.TransformPoint(Right.position));
             }
 
         }
