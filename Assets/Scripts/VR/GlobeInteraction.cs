@@ -156,7 +156,7 @@ namespace WPM
             }
             if (!CountryCodeMap.TryGet(countryName, out var lookup))
             {
-                target.SetInformation("No news available for this country.", countryName);
+                target.SetInformation("You have to pay for the API, you f***ing rat.", countryName);
                 return;
             }
             NewsManager.Instance.GetTopHeadlines(
