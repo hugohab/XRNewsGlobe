@@ -17,7 +17,7 @@ namespace XRNewsGlobe.News
         public int timeoutSeconds = 15;
 
         [Tooltip("How many headlines to return.")]
-        [Range(1, 10)] public int headlineCount = 3;
+        [Range(1, 10)] public int headlineCount = 1;
 
         [Tooltip("Cache lifetime in minutes per country.")]
         public float cacheMinutes = 15f;
