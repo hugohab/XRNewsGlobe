@@ -6,6 +6,7 @@ public class Headline : MonoBehaviour
 {
     public TMP_Text Title;
     [HideInInspector] public string Body;
+    [HideInInspector] public string Url;
     [HideInInspector] public NewsPanel Panel;
 
     private void Awake()
@@ -16,6 +17,6 @@ public class Headline : MonoBehaviour
 
     public void Open()
     {
-        if (Panel != null) Panel.ShowArticle(Body);
+        if (Panel != null) Panel.ShowArticle(Url, Body);
     }
 }

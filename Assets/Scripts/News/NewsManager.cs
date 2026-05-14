@@ -136,7 +136,7 @@ namespace XRNewsGlobe.News
                 {
                     var article = parsed.articles[i];
                     if (article == null || string.IsNullOrWhiteSpace(article.title)) continue;
-                    entries.Add(new HeadlineEntry(article.title, BuildBody(article)));
+                    entries.Add(new HeadlineEntry(article.title, BuildBody(article), article.url));
                 }
 
                 cache[countryCode] = new CacheEntry { fetchedAt = DateTime.UtcNow, entries = entries };
@@ -159,6 +159,50 @@ namespace XRNewsGlobe.News
         }
 
         public void ClearCache() => cache.Clear();
+
+        public void GetArticle(string articleUrl, Action<ArticleExtract> onSuccess, Action<string> onError)
+        {
+            if (string.IsNullOrWhiteSpace(articleUrl))
+            {
+                onError?.Invoke("Article URL is empty.");
+                return;
+            }
+            StartCoroutine(FetchArticleRoutine(articleUrl, onSuccess, onError));
+        }
+
+        private IEnumerator FetchArticleRoutine(string articleUrl, Action<ArticleExtract> onSuccess, Action<string> onError)
+        {
+            string url = $"{baseUrl}/article?url={UnityWebRequest.EscapeURL(articleUrl)}";
+            using (UnityWebRequest request = UnityWebRequest.Get(url))
+            {
+                request.timeout = timeoutSeconds;
+                yield return request.SendWebRequest();
+
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    onError?.Invoke($"Request failed ({request.responseCode}): {request.error}");
+                    yield break;
+                }
+
+                ArticleExtract parsed;
+                try
+                {
+                    parsed = JsonUtility.FromJson<ArticleExtract>(request.downloadHandler.text);
+                }
+                catch (Exception e)
+                {
+                    onError?.Invoke($"JSON parse error: {e.Message}");
+                    yield break;
+                }
+
+                if (parsed == null || string.IsNullOrWhiteSpace(parsed.textContent))
+                {
+                    onError?.Invoke("Empty article body.");
+                    yield break;
+                }
+                onSuccess?.Invoke(parsed);
+            }
+        }
 
         private static readonly System.Text.RegularExpressions.Regex TruncationMarker =
             new System.Text.RegularExpressions.Regex(@"\s*\[\+\d+\s*chars\]\s*$");
