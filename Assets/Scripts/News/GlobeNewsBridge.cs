@@ -13,6 +13,9 @@ namespace XRNewsGlobe.News
         [Range(1, 10)]
         public int headlinesToLog = 5;
 
+        [Tooltip("Optional spatial audio component. If assigned, the top headline will be read aloud from the country's position on the globe.")]
+        public SpatialNewsAudio spatialAudio;
+
         private NewsClient client;
         private string lastHandledCountry;
 
@@ -22,6 +25,10 @@ namespace XRNewsGlobe.News
             if (globe == null)
             {
                 globe = FindAnyObjectByType<WorldMapGlobe>();
+            }
+            if (spatialAudio == null)
+            {
+                spatialAudio = FindAnyObjectByType<SpatialNewsAudio>();
             }
         }
 
@@ -53,11 +60,21 @@ namespace XRNewsGlobe.News
             client.FetchHeadlines(lookup.isoCode, lookup.languageCode,
                 response =>
                 {
-                    int limit = Mathf.Min(headlinesToLog, response.articles?.Length ?? 0);
+                    int available = response.articles?.Length ?? 0;
+                    int limit = Mathf.Min(headlinesToLog, available);
                     Debug.Log($"[GlobeNewsBridge] {countryName}: {response.totalResults} results. Top {limit}:");
                     for (int i = 0; i < limit; i++)
                     {
                         Debug.Log($"  {i + 1}. {response.articles[i].title}");
+                    }
+
+                    if (spatialAudio != null && available > 0)
+                    {
+                        string topTitle = response.articles[0].title;
+                        if (!string.IsNullOrWhiteSpace(topTitle))
+                        {
+                            spatialAudio.PlayHeadline(topTitle, countryName);
+                        }
                     }
                 },
                 error => Debug.LogError($"[GlobeNewsBridge] {countryName}: {error}"));

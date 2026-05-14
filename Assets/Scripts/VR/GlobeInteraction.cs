@@ -43,12 +43,16 @@ namespace WPM
 
         public GameObject PanelPrefab;
 
+        [Tooltip("Optional spatial audio component. If assigned (or auto-found), the top headline will be read aloud from the country's position on the globe.")]
+        public SpatialNewsAudio SpatialAudio;
+
         private void Awake()
         {
             Globe = WorldMapGlobe.instance;
             Globe.enableCountryHighlight = false;
             Actions = new XRActions();
             Actions.XRIRightInteraction.Enable();
+            if (SpatialAudio == null) SpatialAudio = FindAnyObjectByType<SpatialNewsAudio>();
         }
         private void Start()
         {
@@ -170,6 +174,10 @@ namespace WPM
                         return;
                     }
                     target.SetHeadlines(entries);
+                    if (SpatialAudio != null && !string.IsNullOrWhiteSpace(entries[0].title))
+                    {
+                        SpatialAudio.PlayHeadline(entries[0].title, countryName);
+                    }
                 },
                 err =>
                 {
