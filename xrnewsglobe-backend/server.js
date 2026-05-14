@@ -10,6 +10,11 @@ const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const OPENAI_TTS_MODEL = process.env.OPENAI_TTS_MODEL || 'tts-1';
 const OPENAI_TTS_VOICE = process.env.OPENAI_TTS_VOICE || 'alloy';
 
+// Article bodies are too long for query-string GETs (URL-too-long on proxies),
+// so /tts also accepts POST with a JSON body. 20KB cap is generous for the 4k
+// char OpenAI input ceiling.
+app.use(express.json({ limit: '20kb' }));
+
 // GNews top-headlines supported countries. Codes outside this list silently
 // fall back to a global English feed, which is misleading — we reject them.
 const SUPPORTED_COUNTRIES = new Set([
@@ -125,17 +130,19 @@ function sanitizeTtsText(raw) {
   return cleaned.length > TTS_MAX_CHARS ? cleaned.slice(0, TTS_MAX_CHARS) : cleaned;
 }
 
-// GET /tts?text=...
-// Synthesises speech via OpenAI's TTS API and streams the MP3 back to the
-// client. Unity decodes the response with AudioType.MPEG and plays it on a
-// 3D AudioSource. Voice + model overridable via OPENAI_TTS_VOICE /
-// OPENAI_TTS_MODEL env vars.
-app.get('/tts', async (req, res) => {
+// /tts — synthesises speech via OpenAI's TTS API and streams the MP3 back
+// to the client. Unity decodes the response with AudioType.MPEG and plays
+// it on a 3D AudioSource. Voice + model overridable via OPENAI_TTS_VOICE /
+// OPENAI_TTS_MODEL env vars. Accepts either GET ?text=... (short input) or
+// POST { text } (preferred for article bodies — query strings cap out on
+// proxies around ~8KB).
+async function handleTtsRequest(req, res) {
   if (!OPENAI_API_KEY) {
     return res.status(500).json({ status: 'error', message: 'OPENAI_API_KEY not set' });
   }
 
-  const text = sanitizeTtsText(req.query.text);
+  const raw = req.method === 'POST' ? (req.body && req.body.text) : req.query.text;
+  const text = sanitizeTtsText(raw);
   if (!text) {
     return res.status(400).json({ status: 'error', message: 'text param required' });
   }
@@ -181,7 +188,10 @@ app.get('/tts', async (req, res) => {
   } finally {
     clearTimeout(timer);
   }
-});
+}
+
+app.get('/tts', handleTtsRequest);
+app.post('/tts', handleTtsRequest);
 
 app.listen(PORT, () => {
   console.log(`xrnewsglobe-backend listening on http://localhost:${PORT}`);

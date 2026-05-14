@@ -93,6 +93,11 @@ namespace WPM
 
         public void ShowArticle(string articleUrl, string fallbackBody)
         {
+            // Hide and dispose the headline list. Toggling the view GameObjects
+            // handles the visible state for prefabs that wire HeadlinesView /
+            // ArticleView; destroying the children also covers prefabs that
+            // don't, so the headlines reliably disappear behind the article.
+            ClearHeadlines();
             if (BodyText != null) BodyText.text = fallbackBody ?? string.Empty;
             ShowArticleView();
 
@@ -123,6 +128,7 @@ namespace WPM
         {
             if (BodyText != null) BodyText.text = string.Empty;
             if (SpatialAudio != null) SpatialAudio.Stop();
+            PopulateHeadlines();
             ShowHeadlinesView();
         }
 

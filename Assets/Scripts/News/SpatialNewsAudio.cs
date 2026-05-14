@@ -19,8 +19,8 @@ namespace XRNewsGlobe.News
         [Tooltip("Base URL of the Node.js proxy (no trailing slash). Must match NewsClient.")]
         public string backendUrl = "http://localhost:3001";
 
-        [Tooltip("Request timeout in seconds.")]
-        public int timeoutSeconds = 15;
+        [Tooltip("Request timeout in seconds. Full-article TTS can take 15-25s on OpenAI for a 4000-char input plus the download, so keep this generous.")]
+        public int timeoutSeconds = 45;
 
         [Header("Globe")]
         [Tooltip("The WorldMapGlobe in the scene. If left empty, we'll try to find it automatically.")]
@@ -168,21 +168,33 @@ namespace XRNewsGlobe.News
             }
         }
 
+        [Serializable]
+        private class TtsRequestBody
+        {
+            public string text;
+        }
+
         private IEnumerator FetchAndPlayRoutine(string text)
         {
-            string url = $"{backendUrl}/tts?text={UnityWebRequest.EscapeURL(text)}";
+            string url = $"{backendUrl}/tts";
+            string json = JsonUtility.ToJson(new TtsRequestBody { text = text });
+            byte[] bodyBytes = System.Text.Encoding.UTF8.GetBytes(json);
 
-            using (UnityWebRequest req = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.MPEG))
+            // Article bodies can be a few thousand characters — way over the safe
+            // URL-length limit for a GET ?text=... call. POST the text as JSON so
+            // proxies / load balancers don't reject it.
+            using (UnityWebRequest req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
             {
-                req.timeout = timeoutSeconds;
+                req.uploadHandler = new UploadHandlerRaw(bodyBytes) { contentType = "application/json" };
+                DownloadHandlerAudioClip dh = new DownloadHandlerAudioClip(url, AudioType.MPEG);
                 // Force the whole MP3 to download before the clip is returned. Without
                 // this the AudioClip streams from the request's download handler, which
                 // gets disposed when this `using` block ends — cutting playback short
                 // and breaking subsequent clips.
-                if (req.downloadHandler is DownloadHandlerAudioClip dh)
-                {
-                    dh.streamAudio = false;
-                }
+                dh.streamAudio = false;
+                req.downloadHandler = dh;
+                req.SetRequestHeader("Content-Type", "application/json");
+                req.timeout = timeoutSeconds;
                 yield return req.SendWebRequest();
 
                 if (req.result != UnityWebRequest.Result.Success)
