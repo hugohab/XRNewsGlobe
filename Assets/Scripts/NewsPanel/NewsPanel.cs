@@ -13,6 +13,11 @@ namespace WPM
         public TMP_Text CountryText;
         public TMP_Text TextMesh;
         public TMP_Text BodyText;
+
+        [Tooltip("Root GameObject containing the headlines scroll view (with the grid layout group).")]
+        public GameObject HeadlinesView;
+        [Tooltip("Root GameObject containing the article scroll view (BodyText inside it).")]
+        public GameObject ArticleView;
         [NonSerialized]
         public int CountryIndex = 1;
         [NonSerialized]
@@ -70,6 +75,7 @@ namespace WPM
             if (BodyText != null) BodyText.text = string.Empty;
             this.TextMesh.text = text;
             if (CountryText != null) CountryText.text = country;
+            ShowHeadlinesView();
         }
 
         public void SetHeadlines(IList<HeadlineEntry> entries)
@@ -78,12 +84,13 @@ namespace WPM
             this.TextMesh.text = string.Empty;
             if (BodyText != null) BodyText.text = string.Empty;
             PopulateHeadlines();
+            ShowHeadlinesView();
         }
 
         public void ShowArticle(string articleUrl, string fallbackBody)
         {
-            ClearHeadlines();
             if (BodyText != null) BodyText.text = fallbackBody ?? string.Empty;
+            ShowArticleView();
 
             if (string.IsNullOrWhiteSpace(articleUrl) || NewsManager.Instance == null) return;
 
@@ -100,7 +107,19 @@ namespace WPM
         public void Back()
         {
             if (BodyText != null) BodyText.text = string.Empty;
-            PopulateHeadlines();
+            ShowHeadlinesView();
+        }
+
+        private void ShowHeadlinesView()
+        {
+            if (HeadlinesView != null) HeadlinesView.SetActive(true);
+            if (ArticleView != null) ArticleView.SetActive(false);
+        }
+
+        private void ShowArticleView()
+        {
+            if (HeadlinesView != null) HeadlinesView.SetActive(false);
+            if (ArticleView != null) ArticleView.SetActive(true);
         }
 
         private void PopulateHeadlines()

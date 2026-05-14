@@ -175,6 +175,14 @@ namespace XRNewsGlobe.News
             using (UnityWebRequest req = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.MPEG))
             {
                 req.timeout = timeoutSeconds;
+                // Force the whole MP3 to download before the clip is returned. Without
+                // this the AudioClip streams from the request's download handler, which
+                // gets disposed when this `using` block ends — cutting playback short
+                // and breaking subsequent clips.
+                if (req.downloadHandler is DownloadHandlerAudioClip dh)
+                {
+                    dh.streamAudio = false;
+                }
                 yield return req.SendWebRequest();
 
                 if (req.result != UnityWebRequest.Result.Success)
