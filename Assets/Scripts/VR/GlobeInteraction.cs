@@ -7,6 +7,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.XR.Haptics;
 using UnityEngine.XR;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using XRNewsGlobe.News;
 
 namespace WPM
 {
@@ -116,7 +117,9 @@ namespace WPM
                             InstantiateNewsPanel(Globe.countries[countryIndex].name, hitpoint);
                         }
                         panel.CountryIndex = countryIndex;
-                        panel.SetInformation(Globe.countries[countryIndex].name, Globe.countries[countryIndex].name);
+                        string countryName = Globe.countries[countryIndex].name;
+                        panel.SetInformation("Loading news…", countryName);
+                        LoadHeadlinesForPanel(panel, countryName);
                     }
                 }
 
@@ -142,6 +145,37 @@ namespace WPM
                 }
             }
             
+        }
+
+        private void LoadHeadlinesForPanel(NewsPanel target, string countryName)
+        {
+            if (NewsManager.Instance == null)
+            {
+                target.SetInformation("News service unavailable.", countryName);
+                return;
+            }
+            if (!CountryCodeMap.TryGet(countryName, out var lookup))
+            {
+                target.SetInformation("No news available for this country.", countryName);
+                return;
+            }
+            NewsManager.Instance.GetTopHeadlines(
+                lookup.isoCode,
+                titles =>
+                {
+                    if (target == null) return;
+                    if (titles == null || titles.Count == 0)
+                    {
+                        target.SetInformation("No headlines found.", countryName);
+                        return;
+                    }
+                    target.SetInformation(string.Join("\n\n", titles), countryName);
+                },
+                err =>
+                {
+                    if (target == null) return;
+                    target.SetInformation($"Failed to load news.\n{err}", countryName);
+                });
         }
 
         private void InstantiateNewsPanel(string country, Vector3 hitpoint)
