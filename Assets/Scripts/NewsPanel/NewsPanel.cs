@@ -18,6 +18,9 @@ namespace WPM
         public GameObject HeadlinesView;
         [Tooltip("Root GameObject containing the article scroll view (BodyText inside it).")]
         public GameObject ArticleView;
+
+        [Tooltip("Optional spatial audio component. When an article finishes loading, its body is read aloud from the country's position on the globe.")]
+        public SpatialNewsAudio SpatialAudio;
         [NonSerialized]
         public int CountryIndex = 1;
         [NonSerialized]
@@ -46,6 +49,7 @@ namespace WPM
             Globe = WorldMapGlobe.instance;
             LineRenderer = GetComponent<LineRenderer>();
             XRCamera = Camera.main.transform;
+            if (SpatialAudio == null) SpatialAudio = FindAnyObjectByType<SpatialNewsAudio>();
         }
 
         private void Update()
@@ -92,6 +96,10 @@ namespace WPM
             if (BodyText != null) BodyText.text = fallbackBody ?? string.Empty;
             ShowArticleView();
 
+            // Stop any TTS clip still playing from a previous article so we don't
+            // double-narrate when the user opens articles quickly.
+            if (SpatialAudio != null) SpatialAudio.Stop();
+
             if (string.IsNullOrWhiteSpace(articleUrl) || NewsManager.Instance == null) return;
 
             NewsManager.Instance.GetArticle(
@@ -100,6 +108,13 @@ namespace WPM
                 {
                     if (this == null || BodyText == null) return;
                     BodyText.text = extract.textContent;
+                    if (SpatialAudio != null && !string.IsNullOrWhiteSpace(extract.textContent))
+                    {
+                        string country = (CountryIndex >= 0 && Globe != null && CountryIndex < Globe.countries.Length)
+                            ? Globe.countries[CountryIndex].name
+                            : null;
+                        SpatialAudio.PlayHeadline(extract.textContent, country);
+                    }
                 },
                 _ => { });
         }
@@ -107,6 +122,7 @@ namespace WPM
         public void Back()
         {
             if (BodyText != null) BodyText.text = string.Empty;
+            if (SpatialAudio != null) SpatialAudio.Stop();
             ShowHeadlinesView();
         }
 

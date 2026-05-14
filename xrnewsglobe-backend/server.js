@@ -18,10 +18,11 @@ const SUPPORTED_COUNTRIES = new Set([
   'se', 'ch', 'tw', 'ua', 'gb', 'us',
 ]);
 
-// Maximum length of text accepted by /tts. Prevents runaway synthesis jobs
-// and keeps clip sizes reasonable for streaming to the Unity client.
-const TTS_MAX_CHARS = 800;
-const TTS_TIMEOUT_MS = 20000;
+// Maximum length of text accepted by /tts. OpenAI's TTS API caps input at
+// 4096 characters per request, so we sit just under that. Anything longer
+// gets truncated to keep cost predictable and avoid 400s from the API.
+const TTS_MAX_CHARS = 4000;
+const TTS_TIMEOUT_MS = 30000;
 
 app.get('/health', (req, res) => {
   res.json({ ok: true });

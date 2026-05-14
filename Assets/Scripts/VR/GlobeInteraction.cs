@@ -174,10 +174,6 @@ namespace WPM
                         return;
                     }
                     target.SetHeadlines(entries);
-                    if (SpatialAudio != null && !string.IsNullOrWhiteSpace(entries[0].title))
-                    {
-                        SpatialAudio.PlayHeadline(entries[0].title, countryName);
-                    }
                 },
                 err =>
                 {
