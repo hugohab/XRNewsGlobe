@@ -34,6 +34,8 @@ namespace WPM
 
         public static bool panelActive = false;
 
+        private List<HeadlineEntry> lastEntries;
+
         private void Awake()
         {
             Globe = WorldMapGlobe.instance;
@@ -72,26 +74,38 @@ namespace WPM
 
         public void SetHeadlines(IList<HeadlineEntry> entries)
         {
-            ClearHeadlines();
+            lastEntries = entries != null ? new List<HeadlineEntry>(entries) : null;
             this.TextMesh.text = string.Empty;
             if (BodyText != null) BodyText.text = string.Empty;
-            if (entries == null || HeadlinePrefab == null || Content == null) return;
-
-            for (int i = 0; i < entries.Count; i++)
-            {
-                GameObject go = Instantiate(HeadlinePrefab, Content);
-                Headline headline = go.GetComponent<Headline>();
-                if (headline == null) continue;
-                if (headline.Title != null) headline.Title.text = entries[i].title;
-                headline.Body = entries[i].body;
-                headline.Panel = this;
-            }
+            PopulateHeadlines();
         }
 
         public void ShowArticle(string body)
         {
             ClearHeadlines();
             if (BodyText != null) BodyText.text = body ?? string.Empty;
+        }
+
+        public void Back()
+        {
+            if (BodyText != null) BodyText.text = string.Empty;
+            PopulateHeadlines();
+        }
+
+        private void PopulateHeadlines()
+        {
+            ClearHeadlines();
+            if (lastEntries == null || HeadlinePrefab == null || Content == null) return;
+
+            for (int i = 0; i < lastEntries.Count; i++)
+            {
+                GameObject go = Instantiate(HeadlinePrefab, Content);
+                Headline headline = go.GetComponent<Headline>();
+                if (headline == null) continue;
+                if (headline.Title != null) headline.Title.text = lastEntries[i].title;
+                headline.Body = lastEntries[i].body;
+                headline.Panel = this;
+            }
         }
 
         private void ClearHeadlines()

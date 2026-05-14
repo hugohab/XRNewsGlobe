@@ -136,10 +136,7 @@ namespace XRNewsGlobe.News
                 {
                     var article = parsed.articles[i];
                     if (article == null || string.IsNullOrWhiteSpace(article.title)) continue;
-                    string body = !string.IsNullOrWhiteSpace(article.content)
-                        ? article.content
-                        : article.description;
-                    entries.Add(new HeadlineEntry(article.title, body ?? string.Empty));
+                    entries.Add(new HeadlineEntry(article.title, BuildBody(article)));
                 }
 
                 cache[countryCode] = new CacheEntry { fetchedAt = DateTime.UtcNow, entries = entries };
@@ -162,5 +159,20 @@ namespace XRNewsGlobe.News
         }
 
         public void ClearCache() => cache.Clear();
+
+        private static readonly System.Text.RegularExpressions.Regex TruncationMarker =
+            new System.Text.RegularExpressions.Regex(@"\s*\[\+\d+\s*chars\]\s*$");
+
+        private static string BuildBody(Article article)
+        {
+            string description = article.description?.Trim();
+            string content = article.content?.Trim();
+            if (!string.IsNullOrEmpty(content)) content = TruncationMarker.Replace(content, string.Empty).Trim();
+
+            if (string.IsNullOrEmpty(description)) return content ?? string.Empty;
+            if (string.IsNullOrEmpty(content)) return description;
+            if (content.StartsWith(description, StringComparison.Ordinal)) return content;
+            return $"{description}\n\n{content}";
+        }
     }
 }
