@@ -9,4 +9,10 @@ public class Headline : MonoBehaviour
     {
         if (Title == null) Title = GetComponentInChildren<TMP_Text>();
     }
+
+
+    public void Open()
+    {
+
+    }
 }

@@ -9,6 +9,7 @@ namespace WPM
     {
         public GameObject HeadlinePrefab;
         public Transform Content;
+        public TMP_Text CountryText;
         public TMP_Text TextMesh;
         [NonSerialized]
         public int CountryIndex = 1;
