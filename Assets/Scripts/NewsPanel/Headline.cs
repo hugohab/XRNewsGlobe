@@ -7,6 +7,6 @@ public class Headline : MonoBehaviour
 
     private void Awake()
     {
-        Title = GetComponent<TMP_Text>();
+        if (Title == null) Title = GetComponentInChildren<TMP_Text>();
     }
 }

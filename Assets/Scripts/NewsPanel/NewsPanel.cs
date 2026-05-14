@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
@@ -7,7 +8,7 @@ namespace WPM
     public class NewsPanel : MonoBehaviour
     {
         public GameObject HeadlinePrefab;
-        public Headline[] headlines;
+        public Transform Content;
         public TMP_Text TextMesh;
         [NonSerialized]
         public int CountryIndex = 1;
@@ -60,9 +61,34 @@ namespace WPM
 
         public void SetInformation(string text, string country)
         {
-
+            ClearHeadlines();
             this.TextMesh.text = text;
-            this.CountryText.text = country;
+        }
+
+        public void SetHeadlines(IList<string> titles)
+        {
+            ClearHeadlines();
+            this.TextMesh.text = string.Empty;
+            if (titles == null || HeadlinePrefab == null || Content == null) return;
+
+            for (int i = 0; i < titles.Count; i++)
+            {
+                GameObject go = Instantiate(HeadlinePrefab, Content);
+                Headline headline = go.GetComponent<Headline>();
+                if (headline != null && headline.Title != null)
+                {
+                    headline.Title.text = titles[i];
+                }
+            }
+        }
+
+        private void ClearHeadlines()
+        {
+            if (Content == null) return;
+            for (int i = Content.childCount - 1; i >= 0; i--)
+            {
+                Destroy(Content.GetChild(i).gameObject);
+            }
         }
 
         private Transform FindClosestAnchor()

@@ -169,7 +169,7 @@ namespace WPM
                         target.SetInformation("No headlines found.", countryName);
                         return;
                     }
-                    target.SetInformation(string.Join("\n\n", titles), countryName);
+                    target.SetHeadlines(titles);
                 },
                 err =>
                 {
