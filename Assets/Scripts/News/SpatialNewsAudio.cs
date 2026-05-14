@@ -172,7 +172,7 @@ namespace XRNewsGlobe.News
         {
             string url = $"{backendUrl}/tts?text={UnityWebRequest.EscapeURL(text)}";
 
-            using (UnityWebRequest req = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.WAV))
+            using (UnityWebRequest req = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.MPEG))
             {
                 req.timeout = timeoutSeconds;
                 yield return req.SendWebRequest();

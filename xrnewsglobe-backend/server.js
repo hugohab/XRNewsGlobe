@@ -1,16 +1,14 @@
 require('dotenv').config();
 const express = require('express');
-const { execFile } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
-const crypto = require('crypto');
 const { JSDOM } = require('jsdom');
 const { Readability } = require('@mozilla/readability');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const GNEWS_API_KEY = process.env.GNEWS_API_KEY;
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
+const OPENAI_TTS_MODEL = process.env.OPENAI_TTS_MODEL || 'tts-1';
+const OPENAI_TTS_VOICE = process.env.OPENAI_TTS_VOICE || 'alloy';
 
 // GNews top-headlines supported countries. Codes outside this list silently
 // fall back to a global English feed, which is misleading — we reject them.
@@ -126,81 +124,61 @@ function sanitizeTtsText(raw) {
   return cleaned.length > TTS_MAX_CHARS ? cleaned.slice(0, TTS_MAX_CHARS) : cleaned;
 }
 
-function unlinkQuiet(p) {
-  fs.unlink(p, () => {});
-}
-
 // GET /tts?text=...
-// Returns audio/wav binary synthesised from the OS's native TTS:
-//   macOS  -> `say`
-//   Linux  -> `espeak`
-//   win32  -> PowerShell System.Speech.Synthesis
-// We use execFile with explicit argument arrays so the spoken text cannot be
-// interpreted as shell syntax (no injection). On Windows, the text is passed
-// via a temp file rather than interpolated into the PowerShell script for the
-// same reason.
-app.get('/tts', (req, res) => {
+// Synthesises speech via OpenAI's TTS API and streams the MP3 back to the
+// client. Unity decodes the response with AudioType.MPEG and plays it on a
+// 3D AudioSource. Voice + model overridable via OPENAI_TTS_VOICE /
+// OPENAI_TTS_MODEL env vars.
+app.get('/tts', async (req, res) => {
+  if (!OPENAI_API_KEY) {
+    return res.status(500).json({ status: 'error', message: 'OPENAI_API_KEY not set' });
+  }
+
   const text = sanitizeTtsText(req.query.text);
   if (!text) {
     return res.status(400).json({ status: 'error', message: 'text param required' });
   }
 
-  const id = crypto.randomBytes(8).toString('hex');
-  const wavFile = path.join(os.tmpdir(), `xrng_tts_${id}.wav`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TTS_TIMEOUT_MS);
 
-  const finish = (err) => {
-    if (err) {
-      console.error('[tts] synth failed:', err.message || err);
-      unlinkQuiet(wavFile);
-      if (!res.headersSent) {
-        res.status(500).json({ status: 'error', message: 'TTS synthesis failed' });
-      }
-      return;
+  try {
+    const upstream = await fetch('https://api.openai.com/v1/audio/speech', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Authorization': `Bearer ${OPENAI_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: OPENAI_TTS_MODEL,
+        voice: OPENAI_TTS_VOICE,
+        input: text,
+        response_format: 'mp3',
+      }),
+    });
+
+    if (!upstream.ok) {
+      const errBody = await upstream.text().catch(() => '');
+      console.error('[tts] OpenAI error', upstream.status, errBody);
+      return res.status(502).json({
+        status: 'error',
+        message: `OpenAI TTS returned ${upstream.status}`,
+      });
     }
-    res.setHeader('Content-Type', 'audio/wav');
-    res.sendFile(wavFile, (sendErr) => {
-      unlinkQuiet(wavFile);
-      if (sendErr && !res.headersSent) {
-        res.status(500).json({ status: 'error', message: 'Failed to send audio' });
-      }
-    });
-  };
 
-  const opts = { timeout: TTS_TIMEOUT_MS, windowsHide: true };
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'no-store');
 
-  if (process.platform === 'darwin') {
-    // `say` writes LPCM into a .wav container when --data-format is set.
-    execFile(
-      'say',
-      ['-o', wavFile, '--data-format=LEF32@22050', text],
-      opts,
-      finish,
-    );
-  } else if (process.platform === 'win32') {
-    const txtFile = path.join(os.tmpdir(), `xrng_tts_${id}.txt`);
-    fs.writeFile(txtFile, text, 'utf8', (wErr) => {
-      if (wErr) return finish(wErr);
-      const ps = [
-        "Add-Type -AssemblyName System.Speech;",
-        "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer;",
-        `$s.SetOutputToWaveFile('${wavFile.replace(/'/g, "''")}');`,
-        `$txt = [System.IO.File]::ReadAllText('${txtFile.replace(/'/g, "''")}');`,
-        "$s.Speak($txt);",
-        "$s.Dispose();",
-      ].join(' ');
-      execFile(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-Command', ps],
-        opts,
-        (err) => {
-          unlinkQuiet(txtFile);
-          finish(err);
-        },
-      );
-    });
-  } else {
-    // Assume Linux / espeak.
-    execFile('espeak', ['-w', wavFile, text], opts, finish);
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    res.send(buf);
+  } catch (err) {
+    console.error('[tts] request failed:', err.message || err);
+    if (!res.headersSent) {
+      res.status(502).json({ status: 'error', message: 'TTS request failed' });
+    }
+  } finally {
+    clearTimeout(timer);
   }
 });
 
