@@ -37,11 +37,21 @@ namespace XRNewsGlobe.News
     {
         public string title;
         public string body;
+        public string url;
 
-        public HeadlineEntry(string title, string body)
+        public HeadlineEntry(string title, string body, string url)
         {
             this.title = title;
             this.body = body;
+            this.url = url;
         }
+    }
+
+    [Serializable]
+    public class ArticleExtract
+    {
+        public string title;
+        public string textContent;
+        public string excerpt;
     }
 }

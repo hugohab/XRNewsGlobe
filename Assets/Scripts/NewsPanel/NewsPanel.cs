@@ -80,10 +80,21 @@ namespace WPM
             PopulateHeadlines();
         }
 
-        public void ShowArticle(string body)
+        public void ShowArticle(string articleUrl, string fallbackBody)
         {
             ClearHeadlines();
-            if (BodyText != null) BodyText.text = body ?? string.Empty;
+            if (BodyText != null) BodyText.text = fallbackBody ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(articleUrl) || NewsManager.Instance == null) return;
+
+            NewsManager.Instance.GetArticle(
+                articleUrl,
+                extract =>
+                {
+                    if (this == null || BodyText == null) return;
+                    BodyText.text = extract.textContent;
+                },
+                _ => { });
         }
 
         public void Back()
@@ -104,6 +115,7 @@ namespace WPM
                 if (headline == null) continue;
                 if (headline.Title != null) headline.Title.text = lastEntries[i].title;
                 headline.Body = lastEntries[i].body;
+                headline.Url = lastEntries[i].url;
                 headline.Panel = this;
             }
         }
