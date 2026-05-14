@@ -1,9 +1,12 @@
 using UnityEngine;
 using TMPro;
+using WPM;
 
 public class Headline : MonoBehaviour
 {
     public TMP_Text Title;
+    [HideInInspector] public string Body;
+    [HideInInspector] public NewsPanel Panel;
 
     private void Awake()
     {
@@ -13,6 +16,6 @@ public class Headline : MonoBehaviour
 
     public void Open()
     {
-
+        if (Panel != null) Panel.ShowArticle(Body);
     }
 }

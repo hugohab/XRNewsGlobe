@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using XRNewsGlobe.News;
 
 namespace WPM
 {
@@ -11,6 +12,7 @@ namespace WPM
         public Transform Content;
         public TMP_Text CountryText;
         public TMP_Text TextMesh;
+        public TMP_Text BodyText;
         [NonSerialized]
         public int CountryIndex = 1;
         [NonSerialized]
@@ -63,24 +65,33 @@ namespace WPM
         public void SetInformation(string text, string country)
         {
             ClearHeadlines();
+            if (BodyText != null) BodyText.text = string.Empty;
             this.TextMesh.text = text;
+            if (CountryText != null) CountryText.text = country;
         }
 
-        public void SetHeadlines(IList<string> titles)
+        public void SetHeadlines(IList<HeadlineEntry> entries)
         {
             ClearHeadlines();
             this.TextMesh.text = string.Empty;
-            if (titles == null || HeadlinePrefab == null || Content == null) return;
+            if (BodyText != null) BodyText.text = string.Empty;
+            if (entries == null || HeadlinePrefab == null || Content == null) return;
 
-            for (int i = 0; i < titles.Count; i++)
+            for (int i = 0; i < entries.Count; i++)
             {
                 GameObject go = Instantiate(HeadlinePrefab, Content);
                 Headline headline = go.GetComponent<Headline>();
-                if (headline != null && headline.Title != null)
-                {
-                    headline.Title.text = titles[i];
-                }
+                if (headline == null) continue;
+                if (headline.Title != null) headline.Title.text = entries[i].title;
+                headline.Body = entries[i].body;
+                headline.Panel = this;
             }
+        }
+
+        public void ShowArticle(string body)
+        {
+            ClearHeadlines();
+            if (BodyText != null) BodyText.text = body ?? string.Empty;
         }
 
         private void ClearHeadlines()

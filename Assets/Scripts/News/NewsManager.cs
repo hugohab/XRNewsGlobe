@@ -25,7 +25,7 @@ namespace XRNewsGlobe.News
         private class CacheEntry
         {
             public DateTime fetchedAt;
-            public List<string> titles;
+            public List<HeadlineEntry> entries;
         }
 
         private readonly Dictionary<string, CacheEntry> cache = new Dictionary<string, CacheEntry>();
@@ -33,7 +33,7 @@ namespace XRNewsGlobe.News
 
         private struct PendingRequest
         {
-            public Action<List<string>> onSuccess;
+            public Action<List<HeadlineEntry>> onSuccess;
             public Action<string> onError;
         }
 
@@ -54,6 +54,19 @@ namespace XRNewsGlobe.News
 
         public void GetTopHeadlines(string countryCode, Action<List<string>> onSuccess, Action<string> onError)
         {
+            GetTopArticles(
+                countryCode,
+                entries =>
+                {
+                    var titles = new List<string>(entries.Count);
+                    for (int i = 0; i < entries.Count; i++) titles.Add(entries[i].title);
+                    onSuccess?.Invoke(titles);
+                },
+                onError);
+        }
+
+        public void GetTopArticles(string countryCode, Action<List<HeadlineEntry>> onSuccess, Action<string> onError)
+        {
             if (string.IsNullOrWhiteSpace(countryCode))
             {
                 onError?.Invoke("Country code is empty.");
@@ -66,7 +79,7 @@ namespace XRNewsGlobe.News
             {
                 if ((DateTime.UtcNow - entry.fetchedAt).TotalMinutes < cacheMinutes)
                 {
-                    onSuccess?.Invoke(new List<string>(entry.titles));
+                    onSuccess?.Invoke(new List<HeadlineEntry>(entry.entries));
                     return;
                 }
                 cache.Remove(key);
@@ -117,24 +130,28 @@ namespace XRNewsGlobe.News
                     yield break;
                 }
 
-                var titles = new List<string>();
+                var entries = new List<HeadlineEntry>();
                 int limit = Mathf.Min(headlineCount, parsed.articles?.Length ?? 0);
                 for (int i = 0; i < limit; i++)
                 {
-                    string t = parsed.articles[i]?.title;
-                    if (!string.IsNullOrWhiteSpace(t)) titles.Add(t);
+                    var article = parsed.articles[i];
+                    if (article == null || string.IsNullOrWhiteSpace(article.title)) continue;
+                    string body = !string.IsNullOrWhiteSpace(article.content)
+                        ? article.content
+                        : article.description;
+                    entries.Add(new HeadlineEntry(article.title, body ?? string.Empty));
                 }
 
-                cache[countryCode] = new CacheEntry { fetchedAt = DateTime.UtcNow, titles = titles };
-                DispatchSuccess(countryCode, titles);
+                cache[countryCode] = new CacheEntry { fetchedAt = DateTime.UtcNow, entries = entries };
+                DispatchSuccess(countryCode, entries);
             }
         }
 
-        private void DispatchSuccess(string key, List<string> titles)
+        private void DispatchSuccess(string key, List<HeadlineEntry> entries)
         {
             if (!inFlight.TryGetValue(key, out var waiters)) return;
             inFlight.Remove(key);
-            foreach (var w in waiters) w.onSuccess?.Invoke(new List<string>(titles));
+            foreach (var w in waiters) w.onSuccess?.Invoke(new List<HeadlineEntry>(entries));
         }
 
         private void DispatchError(string key, string error)

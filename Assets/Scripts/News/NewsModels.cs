@@ -31,4 +31,17 @@ namespace XRNewsGlobe.News
         public string code;
         public string message;
     }
+
+    [Serializable]
+    public struct HeadlineEntry
+    {
+        public string title;
+        public string body;
+
+        public HeadlineEntry(string title, string body)
+        {
+            this.title = title;
+            this.body = body;
+        }
+    }
 }

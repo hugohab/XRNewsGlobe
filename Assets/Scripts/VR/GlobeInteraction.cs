@@ -159,17 +159,17 @@ namespace WPM
                 target.SetInformation("You have to pay for the API, you f***ing rat.", countryName);
                 return;
             }
-            NewsManager.Instance.GetTopHeadlines(
+            NewsManager.Instance.GetTopArticles(
                 lookup.isoCode,
-                titles =>
+                entries =>
                 {
                     if (target == null) return;
-                    if (titles == null || titles.Count == 0)
+                    if (entries == null || entries.Count == 0)
                     {
                         target.SetInformation("No headlines found.", countryName);
                         return;
                     }
-                    target.SetHeadlines(titles);
+                    target.SetHeadlines(entries);
                 },
                 err =>
                 {
