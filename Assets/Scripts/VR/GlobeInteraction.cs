@@ -101,7 +101,7 @@ namespace WPM
                     {
                         Physics.Raycast(ray, out RaycastHit globehit, RaycastDistance, 1 << 5);
                         Vector3 hitpoint = globehit.point;
-                        if (HighlightedCountryIndex == -1)
+                        if (HighlightedCountryIndex == -1 || !NewsPanel.panelActive)
                         {
                             Globe.ToggleCountrySurface(countryIndex, true, HighlightColor);
                             HighlightedCountryIndex = countryIndex;
@@ -181,6 +181,7 @@ namespace WPM
         private void InstantiateNewsPanel(string country, Vector3 hitpoint)
         {
             Vector3 SpawnPoint = (hitpoint - Globe.transform.position).normalized * PanelSpawnDistance + Globe.transform.position;
+            SpawnPoint.x = SpawnPoint.x > 0 ? 0.75f : -0.75f;
             panel = Instantiate(PanelPrefab, SpawnPoint, Quaternion.LookRotation(SpawnPoint - Camera.main.transform.position)).GetComponent<NewsPanel>();
             panel.CountryIndex = Globe.GetCountryIndex(country);
             NewsPanel.panelActive = true;
