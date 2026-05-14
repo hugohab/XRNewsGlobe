@@ -6,7 +6,8 @@ namespace WPM
 {
     public class NewsPanel : MonoBehaviour
     {
-        public TMP_Text CountryText;
+        public GameObject HeadlinePrefab;
+        public Headline[] headlines;
         public TMP_Text TextMesh;
         [NonSerialized]
         public int CountryIndex = 1;
