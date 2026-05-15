@@ -24,10 +24,13 @@ const SUPPORTED_COUNTRIES = new Set([
 ]);
 
 // Maximum length of text accepted by /tts. OpenAI's TTS API caps input at
-// 4096 characters per request, so we sit just under that. Anything longer
-// gets truncated to keep cost predictable and avoid 400s from the API.
-const TTS_MAX_CHARS = 4000;
-const TTS_TIMEOUT_MS = 30000;
+// 4096 characters per request, but Render's free tier kills any HTTP
+// connection that takes longer than ~30s — and OpenAI needs ~30s+ to
+// synthesise 4k chars. 2000 chars keeps us comfortably inside that budget
+// (~22s end-to-end at typical OpenAI latencies) while still reading the
+// lede + a couple of paragraphs of an article.
+const TTS_MAX_CHARS = 2000;
+const TTS_TIMEOUT_MS = 28000;
 
 app.get('/health', (req, res) => {
   res.json({ ok: true });
