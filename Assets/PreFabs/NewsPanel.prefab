@@ -667,7 +667,7 @@ MonoBehaviour:
   m_fontSizeMin: 18
   m_fontSizeMax: 72
   m_fontStyle: 0
-  m_HorizontalAlignment: 1
+  m_HorizontalAlignment: 8
   m_VerticalAlignment: 256
   m_textAlignment: 65535
   m_characterSpacing: 0
@@ -2504,7 +2504,7 @@ MonoBehaviour:
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
   m_DynamicPixelsPerUnit: 1
-  m_PresetInfoIsWorld: 0
+  m_PresetInfoIsWorld: 1
 --- !u!114 &4258362662579603571
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2558,6 +2558,9 @@ MonoBehaviour:
   CountryText: {fileID: 5816086968542034450}
   TextMesh: {fileID: 5526933756281079934}
   BodyText: {fileID: 4362700412942159559}
+  HeadlinesView: {fileID: 0}
+  ArticleView: {fileID: 0}
+  SpatialAudio: {fileID: 0}
   Left: {fileID: 6134739382171781447}
   Top: {fileID: 5257076889487689331}
   Right: {fileID: 1723546350365371948}
