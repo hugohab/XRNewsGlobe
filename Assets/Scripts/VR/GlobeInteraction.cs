@@ -181,8 +181,7 @@ namespace WPM
                         return;
                     }
                     target.SetHeadlines(entries);
-                    // Loading clip keeps looping intentionally — it stops only when
-                    // the user clicks a headline and the article body comes back.
+                    if (SpatialAudio != null) SpatialAudio.StopLoading();
                 },
                 err =>
                 {

@@ -110,6 +110,11 @@ namespace WPM
                 return;
             }
 
+            if (SpatialAudio != null && CountryIndex >= 0 && Globe != null && CountryIndex < Globe.countries.Length)
+            {
+                SpatialAudio.StartLoading(Globe.countries[CountryIndex].name);
+            }
+
             NewsManager.Instance.GetArticle(
                 articleUrl,
                 extract =>
