@@ -59,6 +59,9 @@ namespace XRNewsGlobe.News
         public bool useHrtfSpatializer = true;
 
         [Header("Speech")]
+        [Tooltip("Master enable. When false, PlayHeadline / PlayHeadlineAtLatLon do nothing. Toggle this with ToggleEnabled() from a UI button to mute the narrator.")]
+        public bool ttsEnabled = true;
+
         [Tooltip("Prefix spoken before the headline. e.g. 'Germany:' will be prepended on PlayHeadline calls that pass a country name.")]
         public bool announceCountryName = true;
 
@@ -113,6 +116,7 @@ namespace XRNewsGlobe.News
         /// <param name="countryName">Used to look up the country's centre on the globe (and optionally prefixed to the speech).</param>
         public void PlayHeadline(string headline, string countryName)
         {
+            if (!ttsEnabled) return;
             if (string.IsNullOrWhiteSpace(headline))
             {
                 Debug.LogWarning("[SpatialNewsAudio] PlayHeadline called with empty headline.");
@@ -142,6 +146,7 @@ namespace XRNewsGlobe.News
         /// </summary>
         public void PlayHeadlineAtLatLon(string headline, string countryName, float latDeg, float lonDeg)
         {
+            if (!ttsEnabled) return;
             if (string.IsNullOrWhiteSpace(headline)) return;
             Vector3 local = GlobeGeoUtils.LatLonToLocal(latDeg, lonDeg, globeLocalRadius + surfaceOffset);
             PlayAtLocal(headline, countryName, local);
@@ -169,6 +174,16 @@ namespace XRNewsGlobe.News
                 : headline;
 
             activeRoutine = StartCoroutine(FetchAndPlayRoutine(toSpeak));
+        }
+
+        /// <summary>
+        /// Flips <see cref="ttsEnabled"/> and stops any active playback when
+        /// disabling. Wire a UI button's OnClick to this method.
+        /// </summary>
+        public void ToggleEnabled()
+        {
+            ttsEnabled = !ttsEnabled;
+            if (!ttsEnabled) Stop();
         }
 
         /// <summary>Stops any active TTS playback and aborts any in-flight fetches.</summary>
