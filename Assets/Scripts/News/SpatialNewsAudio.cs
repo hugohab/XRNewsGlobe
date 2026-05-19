@@ -51,6 +51,10 @@ namespace XRNewsGlobe.News
         [Range(0f, 1f)]
         public float volume = 1.0f;
 
+        [Range(1f, 8f)]
+        [Tooltip("Multiplier applied directly to the TTS audio samples before playback. AudioSource.volume is hard-capped at 1, so this is the only way to make the clip itself louder. Anything above ~3 will start to clip/distort the loudest peaks.")]
+        public float volumeBoost = 2.0f;
+
         [Tooltip("Route the source through the project's Spatializer Plugin (e.g. Meta XR Audio) for true HRTF rendering. Project Settings > Audio > Spatializer Plugin must be set, otherwise this flag has no effect.")]
         public bool useHrtfSpatializer = true;
 
@@ -237,6 +241,11 @@ namespace XRNewsGlobe.News
                     yield break;
                 }
 
+                if (volumeBoost > 1.0001f)
+                {
+                    clip = AmplifyClip(clip, volumeBoost);
+                }
+
                 audioSource.clip = clip;
                 audioSource.Play();
 
@@ -314,6 +323,39 @@ namespace XRNewsGlobe.News
 
                 onDone(clip);
             }
+        }
+
+        /// <summary>
+        /// Multiplies every sample by <paramref name="gain"/> and returns a fresh
+        /// AudioClip. We can't just bump AudioSource.volume because Unity clamps
+        /// it to 1.0, and clips coming back from DownloadHandlerAudioClip can't
+        /// always be written to in place. Samples are clamped to [-1, 1] to avoid
+        /// integer-wrap noise; expect clipping/distortion above ~3x.
+        /// </summary>
+        private static AudioClip AmplifyClip(AudioClip source, float gain)
+        {
+            if (source == null) return null;
+            int sampleCount = source.samples * source.channels;
+            if (sampleCount <= 0) return source;
+
+            float[] data = new float[sampleCount];
+            source.GetData(data, 0);
+            for (int i = 0; i < data.Length; i++)
+            {
+                float v = data[i] * gain;
+                if (v > 1f) v = 1f;
+                else if (v < -1f) v = -1f;
+                data[i] = v;
+            }
+
+            AudioClip boosted = AudioClip.Create(
+                source.name + "_boosted",
+                source.samples,
+                source.channels,
+                source.frequency,
+                false);
+            boosted.SetData(data, 0);
+            return boosted;
         }
 
         /// <summary>
