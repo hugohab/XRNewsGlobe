@@ -67,7 +67,7 @@ namespace WPM
 
         public void Close()
         {
-            if (SpatialAudio != null) SpatialAudio.Stop();
+            if (SpatialAudio != null) SpatialAudio.Stop(true);
             Globe.HideCountrySurfaces();
             Destroy(gameObject);
             panelActive = false;
@@ -144,7 +144,7 @@ namespace WPM
         public void Back()
         {
             if (BodyText != null) BodyText.text = string.Empty;
-            if (SpatialAudio != null) SpatialAudio.Stop();
+            if (SpatialAudio != null) SpatialAudio.Stop(true);
             PopulateHeadlines();
             ShowHeadlinesView();
         }

@@ -318,7 +318,7 @@ namespace XRNewsGlobe.News
             ttsEnabled = !ttsEnabled;
             if (!ttsEnabled)
             {
-                Stop();
+                Stop(false);
                 ToggleTTSImage.sprite = MutedButton;
                 return;
             }
@@ -338,7 +338,7 @@ namespace XRNewsGlobe.News
         }
 
         /// <summary>Stops any active TTS playback and aborts any in-flight fetches.</summary>
-        public void Stop()
+        public void Stop(bool ClearHeadline)
         {
             if (activeRoutine != null)
             {
@@ -355,6 +355,10 @@ namespace XRNewsGlobe.News
             {
                 if (audioSource.isPlaying) audioSource.Stop();
                 audioSource.loop = false;
+            }
+            if (ClearHeadline)
+            {
+                pendingHeadline = null;
             }
             FadeAmbientTo(ambientVolume);
         }
@@ -389,7 +393,7 @@ namespace XRNewsGlobe.News
 
             // Halts any TTS narration / fetches / prior loading loop on the old country
             // so a re-selection during loading cleanly transfers the sound to the new position.
-            Stop();
+            Stop(true);
 
             if (globe != null && audioSource.transform.parent != globe.transform)
             {
@@ -499,7 +503,7 @@ namespace XRNewsGlobe.News
                 if (clip == null)
                 {
                     // FetchChunk already logged the reason. Abort the rest of the article.
-                    Stop();
+                    Stop(false);
                     yield break;
                 }
 
