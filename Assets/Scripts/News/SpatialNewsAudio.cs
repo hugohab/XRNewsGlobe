@@ -224,7 +224,7 @@ namespace XRNewsGlobe.News
             if (idx < 0)
             {
                 Debug.LogWarning($"[SpatialNewsAudio] Country '{countryName}' not found on globe; playing from globe centre.");
-                PlayAtLocal(headline, countryName, Vector3.zero);
+                PlayAtLocal(headline, countryName, Vector3.zero, sentimentText);
                 return;
             }
 
