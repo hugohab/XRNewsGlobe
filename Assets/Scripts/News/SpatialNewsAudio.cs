@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
+using UnityEngine.UIElements;
 using WPM;
 using XRNewsGlobe.Util;
 
@@ -100,6 +101,10 @@ namespace XRNewsGlobe.News
 
         [Range(0f, 1f)]
         public float ambientDuckedVolume = 0.05f;
+
+        public Sprite MutedButton;
+        public Sprite UnmutedButton;
+        public Image ToggleTTSImage;
 
         public float ambientFadeSeconds = 0.5f;
 
@@ -313,7 +318,12 @@ namespace XRNewsGlobe.News
             if (!ttsEnabled)
             {
                 Stop();
+                ToggleTTSImage.sprite = MutedButton;
                 return;
+            }
+            else
+            {
+                ToggleTTSImage.sprite = UnmutedButton;
             }
             if (string.IsNullOrWhiteSpace(pendingHeadline)) return;
             if (pendingHasLatLon)
