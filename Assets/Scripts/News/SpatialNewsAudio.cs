@@ -51,6 +51,9 @@ namespace XRNewsGlobe.News
         [Range(0f, 1f)]
         public float volume = 1.0f;
 
+        [Tooltip("Route the source through the project's Spatializer Plugin (e.g. Meta XR Audio) for true HRTF rendering. Project Settings > Audio > Spatializer Plugin must be set, otherwise this flag has no effect.")]
+        public bool useHrtfSpatializer = true;
+
         [Header("Speech")]
         [Tooltip("Prefix spoken before the headline. e.g. 'Germany:' will be prepended on PlayHeadline calls that pass a country name.")]
         public bool announceCountryName = true;
@@ -93,6 +96,10 @@ namespace XRNewsGlobe.News
             audioSource.dopplerLevel = 0f;
             audioSource.spread = 0f;
             audioSource.volume = volume;
+            // Route through the configured Spatializer Plugin (Meta XR Audio) for
+            // HRTF binaural rendering instead of plain stereo pan + distance.
+            audioSource.spatialize = useHrtfSpatializer;
+            audioSource.spatializePostEffects = useHrtfSpatializer;
         }
 
         /// <summary>
