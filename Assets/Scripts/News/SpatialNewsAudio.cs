@@ -219,6 +219,7 @@ namespace XRNewsGlobe.News
                 return;
             }
 
+            StopLoading();
             // Remember so ToggleEnabled() can resume this if the user unmutes.
             pendingHeadline = headline;
             pendingCountryName = countryName;
