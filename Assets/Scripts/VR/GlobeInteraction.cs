@@ -160,7 +160,7 @@ namespace WPM
             }
             if (!CountryCodeMap.TryGet(countryName, out var lookup))
             {
-                target.SetInformation("You have to pay for the API, you f***ing rat.", countryName);
+                target.SetInformation("News for this country isn't available on the free tier.", countryName);
                 return;
             }
             NewsManager.Instance.GetTopArticles(
