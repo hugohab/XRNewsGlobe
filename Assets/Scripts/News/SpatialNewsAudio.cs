@@ -68,8 +68,46 @@ namespace XRNewsGlobe.News
         [Tooltip("Target chunk size in characters. Each TTS request is one chunk; chunks always end at a sentence boundary, so actual length varies. Set to 0 to send the whole text in one request (risk of timeout).")]
         public int maxCharsPerRequest = 200;
 
+        [Header("Sentiment Ping")]
+        [Tooltip("Non-spatial AudioSource that plays a short ping before TTS starts. Its pitch is set from the headline's sentiment (positive → high, neutral → medium, negative → low).")]
+        public AudioSource pingAudioSource;
+
+        [Tooltip("Pitch applied to the ping when the headline is classified as positive.")]
+        public float positivePitch = 1.5f;
+
+        [Tooltip("Pitch applied to the ping when the headline is classified as neutral, or when sentiment classification fails/times out.")]
+        public float neutralPitch = 1.0f;
+
+        [Tooltip("Pitch applied to the ping when the headline is classified as negative.")]
+        public float negativePitch = 0.6f;
+
+        [Tooltip("Max seconds to wait for the sentiment API before defaulting to neutral pitch and continuing.")]
+        public float sentimentTimeoutSeconds = 4f;
+
+        [Header("Loading Sound")]
+        [Tooltip("Looping clip played from the country's spatial AudioSource while news is being fetched (headlines + article). Stops when the article body is ready, just before the sentiment ping + TTS.")]
+        public AudioClip loadingAudioClip;
+
+        [Header("Ambient")]
+        [Tooltip("Looping background soundscape for the globe. Played non-spatial; ducks down while TTS is speaking.")]
+        public AudioClip globeAmbientClip;
+
+        [Tooltip("Optional pre-configured AudioSource for the ambient loop. If null, one is created at runtime.")]
+        public AudioSource ambientAudioSource;
+
+        [Range(0f, 1f)]
+        public float ambientVolume = 0.3f;
+
+        [Range(0f, 1f)]
+        public float ambientDuckedVolume = 0.05f;
+
+        public float ambientFadeSeconds = 0.5f;
+
+        private Coroutine ambientFadeRoutine;
+
         private Coroutine activeRoutine;
         private readonly List<Coroutine> activeFetches = new List<Coroutine>();
+        private bool isLoadingPlaying;
 
         // Remembered last narration request, so ToggleEnabled() can resume after
         // the user mutes and unmutes mid-article.
@@ -86,6 +124,46 @@ namespace XRNewsGlobe.News
                 globe = FindAnyObjectByType<WorldMapGlobe>();
             }
             EnsureAudioSource();
+            EnsureAmbientSource();
+        }
+
+        private void EnsureAmbientSource()
+        {
+            if (globeAmbientClip == null) return;
+            if (ambientAudioSource == null)
+            {
+                GameObject go = new GameObject("SpatialNewsAudio_Ambient");
+                go.transform.SetParent(transform, false);
+                ambientAudioSource = go.AddComponent<AudioSource>();
+            }
+            ambientAudioSource.clip = globeAmbientClip;
+            ambientAudioSource.loop = true;
+            ambientAudioSource.spatialBlend = 0f;
+            ambientAudioSource.playOnAwake = false;
+            ambientAudioSource.volume = ambientVolume;
+            if (!ambientAudioSource.isPlaying) ambientAudioSource.Play();
+        }
+
+        private void FadeAmbientTo(float target)
+        {
+            if (ambientAudioSource == null) return;
+            if (ambientFadeRoutine != null) StopCoroutine(ambientFadeRoutine);
+            ambientFadeRoutine = StartCoroutine(FadeAmbientRoutine(target));
+        }
+
+        private IEnumerator FadeAmbientRoutine(float target)
+        {
+            float start = ambientAudioSource.volume;
+            float dur = Mathf.Max(0.0001f, ambientFadeSeconds);
+            float t = 0f;
+            while (t < dur)
+            {
+                t += Time.unscaledDeltaTime;
+                ambientAudioSource.volume = Mathf.Lerp(start, target, t / dur);
+                yield return null;
+            }
+            ambientAudioSource.volume = target;
+            ambientFadeRoutine = null;
         }
 
         private void EnsureAudioSource()
@@ -189,11 +267,13 @@ namespace XRNewsGlobe.News
             // otherwise prefetched clips from the previous headline could still play.
             Stop();
 
+            FadeAmbientTo(ambientDuckedVolume);
+
             string toSpeak = (announceCountryName && !string.IsNullOrWhiteSpace(countryName))
                 ? $"{countryName}. {headline}"
                 : headline;
 
-            activeRoutine = StartCoroutine(FetchAndPlayRoutine(toSpeak));
+            activeRoutine = StartCoroutine(FetchAndPlayRoutine(toSpeak, headline));
         }
 
         /// <summary>
@@ -234,10 +314,74 @@ namespace XRNewsGlobe.News
                 if (activeFetches[i] != null) StopCoroutine(activeFetches[i]);
             }
             activeFetches.Clear();
-            if (audioSource != null && audioSource.isPlaying)
+            isLoadingPlaying = false;
+            if (audioSource != null)
+            {
+                if (audioSource.isPlaying) audioSource.Stop();
+                audioSource.loop = false;
+            }
+            FadeAmbientTo(ambientVolume);
+        }
+
+        /// <summary>
+        /// Starts the looping loading clip on the country's spatial AudioSource.
+        /// Cancels any in-flight narration / loading on the previous country so a
+        /// rapid re-selection cleanly transfers the sound to the new position.
+        /// </summary>
+        public void StartLoading(string countryName)
+        {
+            if (loadingAudioClip == null) return;
+            if (globe == null)
+            {
+                Debug.LogWarning("[SpatialNewsAudio] StartLoading: no globe assigned.");
+                return;
+            }
+            int idx = globe.GetCountryIndex(countryName);
+            Vector3 local = idx >= 0
+                ? globe.countries[idx].center.normalized * (globeLocalRadius + surfaceOffset)
+                : Vector3.zero;
+            StartLoadingAtLocal(local);
+        }
+
+        /// <summary>Starts the looping loading clip at the given local-space position on the globe.</summary>
+        public void StartLoadingAtLocal(Vector3 globeLocalPos)
+        {
+            if (loadingAudioClip == null) return;
+
+            EnsureAudioSource();
+            ApplyAudioSourceSettings();
+
+            // Halts any TTS narration / fetches / prior loading loop on the old country
+            // so a re-selection during loading cleanly transfers the sound to the new position.
+            Stop();
+
+            if (globe != null && audioSource.transform.parent != globe.transform)
+            {
+                audioSource.transform.SetParent(globe.transform, false);
+            }
+            audioSource.transform.localPosition = globeLocalPos;
+
+            audioSource.clip = loadingAudioClip;
+            audioSource.loop = true;
+            audioSource.pitch = 1f;
+            audioSource.Play();
+            isLoadingPlaying = true;
+        }
+
+        /// <summary>
+        /// Stops the loading clip. No-op once TTS has started (TTS sets its own
+        /// non-looping clip, so this won't interrupt narration).
+        /// </summary>
+        public void StopLoading()
+        {
+            if (!isLoadingPlaying) return;
+            isLoadingPlaying = false;
+            if (audioSource == null) return;
+            if (audioSource.clip == loadingAudioClip && audioSource.isPlaying)
             {
                 audioSource.Stop();
             }
+            audioSource.loop = false;
         }
 
         [Serializable]
@@ -309,6 +453,7 @@ namespace XRNewsGlobe.News
             activeRoutine = null;
             // Narration ran to completion — don't replay it on the next unmute.
             pendingHeadline = null;
+            FadeAmbientTo(ambientVolume);
         }
 
         private void StartFetch(List<string> chunks, ChunkSlot[] slots, int idx)
