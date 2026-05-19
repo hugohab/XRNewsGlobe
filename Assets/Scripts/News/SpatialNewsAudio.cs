@@ -53,6 +53,9 @@ namespace XRNewsGlobe.News
         [Tooltip("Prefix spoken before the headline. e.g. 'Germany:' will be prepended on PlayHeadline calls that pass a country name.")]
         public bool announceCountryName = true;
 
+        [Tooltip("Cap the text sent to TTS at this many characters. Set to 0 to disable. Used to avoid backend timeouts on long articles while we work on chunked playback.")]
+        public int maxCharsPerRequest = 200;
+
         private Coroutine activeRoutine;
 
         private void Awake()
@@ -177,6 +180,10 @@ namespace XRNewsGlobe.News
         private IEnumerator FetchAndPlayRoutine(string text)
         {
             string url = $"{backendUrl}/tts";
+            if (maxCharsPerRequest > 0 && text.Length > maxCharsPerRequest)
+            {
+                text = text.Substring(0, maxCharsPerRequest);
+            }
             string json = JsonUtility.ToJson(new TtsRequestBody { text = text });
             byte[] bodyBytes = System.Text.Encoding.UTF8.GetBytes(json);
 
