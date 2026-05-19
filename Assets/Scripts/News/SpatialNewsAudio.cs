@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
 using WPM;
@@ -40,11 +42,11 @@ namespace XRNewsGlobe.News
         [Tooltip("0 = 2D, 1 = fully 3D spatialised. For VR you want 1.0.")]
         public float spatialBlend = 1.0f;
 
-        [Tooltip("Minimum distance for the 3D rolloff curve.")]
-        public float minDistance = 0.2f;
+        [Tooltip("Minimum distance for the 3D rolloff curve. Within this radius the source plays at full volume; raise it if the audio sounds too quiet at the player's position.")]
+        public float minDistance = 1.5f;
 
         [Tooltip("Maximum distance for the 3D rolloff curve.")]
-        public float maxDistance = 5.0f;
+        public float maxDistance = 20.0f;
 
         [Range(0f, 1f)]
         public float volume = 1.0f;
@@ -53,7 +55,7 @@ namespace XRNewsGlobe.News
         [Tooltip("Prefix spoken before the headline. e.g. 'Germany:' will be prepended on PlayHeadline calls that pass a country name.")]
         public bool announceCountryName = true;
 
-        [Tooltip("Cap the text sent to TTS at this many characters. Set to 0 to disable. Used to avoid backend timeouts on long articles while we work on chunked playback.")]
+        [Tooltip("Target chunk size in characters. Each TTS request is one chunk; chunks always end at a sentence boundary, so actual length varies. Set to 0 to send the whole text in one request (risk of timeout).")]
         public int maxCharsPerRequest = 200;
 
         private Coroutine activeRoutine;
@@ -179,13 +181,41 @@ namespace XRNewsGlobe.News
 
         private IEnumerator FetchAndPlayRoutine(string text)
         {
-            string url = $"{backendUrl}/tts";
-            if (maxCharsPerRequest > 0 && text.Length > maxCharsPerRequest)
+            List<string> chunks = (maxCharsPerRequest > 0)
+                ? SplitIntoSentenceChunks(text, maxCharsPerRequest)
+                : new List<string> { text };
+
+            for (int i = 0; i < chunks.Count; i++)
             {
-                text = text.Substring(0, maxCharsPerRequest);
+                AudioClip clip = null;
+                yield return FetchChunk(chunks[i], result => clip = result);
+
+                if (clip == null)
+                {
+                    // FetchChunk already logged the reason. Abort the rest of the article.
+                    activeRoutine = null;
+                    yield break;
+                }
+
+                audioSource.clip = clip;
+                audioSource.Play();
+
+                // Wait for this chunk to finish before requesting the next one. If
+                // something externally stops the source, bail out.
+                while (audioSource.isPlaying)
+                {
+                    yield return null;
+                }
             }
+
+            activeRoutine = null;
+        }
+
+        private IEnumerator FetchChunk(string text, Action<AudioClip> onDone)
+        {
+            string url = $"{backendUrl}/tts";
             string json = JsonUtility.ToJson(new TtsRequestBody { text = text });
-            byte[] bodyBytes = System.Text.Encoding.UTF8.GetBytes(json);
+            byte[] bodyBytes = Encoding.UTF8.GetBytes(json);
 
             // Article bodies can be a few thousand characters — way over the safe
             // URL-length limit for a GET ?text=... call. POST the text as JSON so
@@ -207,7 +237,7 @@ namespace XRNewsGlobe.News
                 if (req.result != UnityWebRequest.Result.Success)
                 {
                     Debug.LogWarning($"[SpatialNewsAudio] TTS fetch failed ({req.responseCode}): {req.error}");
-                    activeRoutine = null;
+                    onDone(null);
                     yield break;
                 }
 
@@ -219,22 +249,73 @@ namespace XRNewsGlobe.News
                 catch (Exception e)
                 {
                     Debug.LogWarning($"[SpatialNewsAudio] Could not decode TTS audio: {e.Message}");
-                    activeRoutine = null;
+                    onDone(null);
                     yield break;
                 }
 
                 if (clip == null || clip.length <= 0f)
                 {
                     Debug.LogWarning("[SpatialNewsAudio] TTS returned empty clip.");
-                    activeRoutine = null;
+                    onDone(null);
                     yield break;
                 }
 
-                audioSource.clip = clip;
-                audioSource.Play();
+                onDone(clip);
+            }
+        }
+
+        /// <summary>
+        /// Splits <paramref name="text"/> into chunks roughly the size of
+        /// <paramref name="target"/> characters, always ending at the close of a
+        /// sentence (after '.', '!' or '?'). Chunks may exceed the target slightly
+        /// if a single sentence is longer than the target — we never split mid-
+        /// sentence because TTS pacing would sound wrong.
+        /// </summary>
+        private static List<string> SplitIntoSentenceChunks(string text, int target)
+        {
+            var chunks = new List<string>();
+            if (string.IsNullOrEmpty(text)) return chunks;
+
+            // First, split into sentences keeping their terminating punctuation.
+            var sentences = new List<string>();
+            int start = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (c == '.' || c == '!' || c == '?')
+                {
+                    int end = i + 1;
+                    // Absorb trailing whitespace into this sentence so the next
+                    // one starts at its first non-space char.
+                    while (end < text.Length && char.IsWhiteSpace(text[end])) end++;
+                    sentences.Add(text.Substring(start, end - start));
+                    start = end;
+                    i = end - 1;
+                }
+            }
+            if (start < text.Length)
+            {
+                // Trailing text without a terminator — treat it as a final sentence.
+                sentences.Add(text.Substring(start));
             }
 
-            activeRoutine = null;
+            var current = new StringBuilder();
+            foreach (var s in sentences)
+            {
+                // If appending would push us past the target and we already have
+                // something queued, flush first.
+                if (current.Length > 0 && current.Length + s.Length > target)
+                {
+                    chunks.Add(current.ToString().TrimEnd());
+                    current.Clear();
+                }
+                current.Append(s);
+            }
+            if (current.Length > 0)
+            {
+                chunks.Add(current.ToString().TrimEnd());
+            }
+            return chunks;
         }
     }
 }
