@@ -59,6 +59,7 @@ namespace XRNewsGlobe.News
         public int maxCharsPerRequest = 200;
 
         private Coroutine activeRoutine;
+        private readonly List<Coroutine> activeFetches = new List<Coroutine>();
 
         private void Awake()
         {
@@ -148,9 +149,9 @@ namespace XRNewsGlobe.News
             }
             audioSource.transform.localPosition = globeLocalPos;
 
-            // Stop anything currently playing.
-            if (activeRoutine != null) StopCoroutine(activeRoutine);
-            if (audioSource.isPlaying) audioSource.Stop();
+            // Stop anything currently playing AND cancel any in-flight chunk fetches,
+            // otherwise prefetched clips from the previous headline could still play.
+            Stop();
 
             string toSpeak = (announceCountryName && !string.IsNullOrWhiteSpace(countryName))
                 ? $"{countryName}. {headline}"
@@ -159,7 +160,7 @@ namespace XRNewsGlobe.News
             activeRoutine = StartCoroutine(FetchAndPlayRoutine(toSpeak));
         }
 
-        /// <summary>Stops any active TTS playback and aborts any in-flight fetch.</summary>
+        /// <summary>Stops any active TTS playback and aborts any in-flight fetches.</summary>
         public void Stop()
         {
             if (activeRoutine != null)
@@ -167,6 +168,11 @@ namespace XRNewsGlobe.News
                 StopCoroutine(activeRoutine);
                 activeRoutine = null;
             }
+            for (int i = 0; i < activeFetches.Count; i++)
+            {
+                if (activeFetches[i] != null) StopCoroutine(activeFetches[i]);
+            }
+            activeFetches.Clear();
             if (audioSource != null && audioSource.isPlaying)
             {
                 audioSource.Stop();
@@ -179,36 +185,75 @@ namespace XRNewsGlobe.News
             public string text;
         }
 
+        private class ChunkSlot
+        {
+            public AudioClip clip;
+            public bool done;
+        }
+
         private IEnumerator FetchAndPlayRoutine(string text)
         {
             List<string> chunks = (maxCharsPerRequest > 0)
                 ? SplitIntoSentenceChunks(text, maxCharsPerRequest)
                 : new List<string> { text };
 
+            if (chunks.Count == 0)
+            {
+                activeRoutine = null;
+                yield break;
+            }
+
+            // Pipeline: kick off the next chunk's fetch while the current chunk plays,
+            // so playback runs back-to-back instead of fetch-then-play-then-fetch.
+            var slots = new ChunkSlot[chunks.Count];
+            StartFetch(chunks, slots, 0);
+
             for (int i = 0; i < chunks.Count; i++)
             {
-                AudioClip clip = null;
-                yield return FetchChunk(chunks[i], result => clip = result);
+                // Start prefetch for the next chunk immediately, so it overlaps with
+                // the current chunk's playback (and with the wait for the current
+                // chunk's fetch if it's still in flight).
+                if (i + 1 < chunks.Count)
+                {
+                    StartFetch(chunks, slots, i + 1);
+                }
+
+                while (!slots[i].done) yield return null;
+
+                AudioClip clip = slots[i].clip;
+                slots[i].clip = null; // drop the reference once played
 
                 if (clip == null)
                 {
                     // FetchChunk already logged the reason. Abort the rest of the article.
-                    activeRoutine = null;
+                    Stop();
                     yield break;
                 }
 
                 audioSource.clip = clip;
                 audioSource.Play();
 
-                // Wait for this chunk to finish before requesting the next one. If
-                // something externally stops the source, bail out.
                 while (audioSource.isPlaying)
                 {
                     yield return null;
                 }
             }
 
+            activeFetches.Clear();
             activeRoutine = null;
+        }
+
+        private void StartFetch(List<string> chunks, ChunkSlot[] slots, int idx)
+        {
+            if (slots[idx] != null) return;
+            var slot = new ChunkSlot();
+            slots[idx] = slot;
+            Coroutine c = StartCoroutine(FetchChunk(chunks[idx], clip =>
+            {
+                slot.clip = clip;
+                slot.done = true;
+            }));
+            activeFetches.Add(c);
         }
 
         private IEnumerator FetchChunk(string text, Action<AudioClip> onDone)

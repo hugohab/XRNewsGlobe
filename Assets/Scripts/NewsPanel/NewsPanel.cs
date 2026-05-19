@@ -67,6 +67,7 @@ namespace WPM
 
         public void Close()
         {
+            if (SpatialAudio != null) SpatialAudio.Stop();
             Globe.HideCountrySurfaces();
             Destroy(gameObject);
             panelActive = false;
