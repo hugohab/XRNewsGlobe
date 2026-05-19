@@ -9,6 +9,9 @@ const GNEWS_API_KEY = process.env.GNEWS_API_KEY;
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const OPENAI_TTS_MODEL = process.env.OPENAI_TTS_MODEL || 'tts-1';
 const OPENAI_TTS_VOICE = process.env.OPENAI_TTS_VOICE || 'alloy';
+const OPENAI_SENTIMENT_MODEL = process.env.OPENAI_SENTIMENT_MODEL || 'gpt-4o-mini';
+const SENTIMENT_TIMEOUT_MS = 6000;
+const SENTIMENT_MAX_CHARS = 600;
 
 // Article bodies are too long for query-string GETs (URL-too-long on proxies),
 // so /tts also accepts POST with a JSON body. 20KB cap is generous for the 4k
@@ -195,6 +198,66 @@ async function handleTtsRequest(req, res) {
 
 app.get('/tts', handleTtsRequest);
 app.post('/tts', handleTtsRequest);
+
+// /sentiment — classifies a headline as positive / neutral / negative via
+// gpt-4o-mini. Unity uses the result to pick a ping pitch played just before
+// the TTS narration. Single-word completion keeps tokens (and latency) minimal.
+app.post('/sentiment', async (req, res) => {
+  if (!OPENAI_API_KEY) {
+    return res.status(500).json({ status: 'error', message: 'OPENAI_API_KEY not set' });
+  }
+
+  const raw = req.body && req.body.text;
+  const text = typeof raw === 'string' ? raw.trim().slice(0, SENTIMENT_MAX_CHARS) : '';
+  if (!text) {
+    return res.status(400).json({ status: 'error', message: 'text param required' });
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SENTIMENT_TIMEOUT_MS);
+
+  try {
+    const upstream = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Authorization': `Bearer ${OPENAI_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: OPENAI_SENTIMENT_MODEL,
+        temperature: 0,
+        max_tokens: 4,
+        messages: [
+          {
+            role: 'user',
+            content: `Classify the sentiment of this headline as positive, neutral, or negative. Reply with only one word.\n\nHeadline: ${text}`,
+          },
+        ],
+      }),
+    });
+
+    if (!upstream.ok) {
+      const errBody = await upstream.text().catch(() => '');
+      console.error('[sentiment] OpenAI error', upstream.status, errBody);
+      return res.status(502).json({ status: 'error', message: `OpenAI returned ${upstream.status}` });
+    }
+
+    const data = await upstream.json();
+    const word = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || '')
+      .toLowerCase()
+      .replace(/[^a-z]/g, '');
+    const sentiment = (word === 'positive' || word === 'negative') ? word : 'neutral';
+    res.json({ status: 'ok', sentiment });
+  } catch (err) {
+    console.error('[sentiment] request failed:', err.message || err);
+    if (!res.headersSent) {
+      res.status(502).json({ status: 'error', message: 'sentiment request failed' });
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+});
 
 app.listen(PORT, () => {
   console.log(`xrnewsglobe-backend listening on http://localhost:${PORT}`);

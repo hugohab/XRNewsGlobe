@@ -200,7 +200,8 @@ namespace XRNewsGlobe.News
         /// </summary>
         /// <param name="headline">Text to synthesise and speak.</param>
         /// <param name="countryName">Used to look up the country's centre on the globe (and optionally prefixed to the speech).</param>
-        public void PlayHeadline(string headline, string countryName)
+        /// <param name="sentimentText">Optional short string (e.g. the headline title) used for sentiment classification. Falls back to <paramref name="headline"/> when null/empty — fine for short headline-title narrations, but pass the title explicitly when <paramref name="headline"/> is a full article body.</param>
+        public void PlayHeadline(string headline, string countryName, string sentimentText = null)
         {
             if (string.IsNullOrWhiteSpace(headline))
             {
@@ -229,13 +230,13 @@ namespace XRNewsGlobe.News
 
             Country c = globe.countries[idx];
             Vector3 local = c.center.normalized * (globeLocalRadius + surfaceOffset);
-            PlayAtLocal(headline, countryName, local);
+            PlayAtLocal(headline, countryName, local, sentimentText);
         }
 
         /// <summary>
         /// Plays the headline at a specific lat/lon on the globe (degrees).
         /// </summary>
-        public void PlayHeadlineAtLatLon(string headline, string countryName, float latDeg, float lonDeg)
+        public void PlayHeadlineAtLatLon(string headline, string countryName, float latDeg, float lonDeg, string sentimentText = null)
         {
             if (string.IsNullOrWhiteSpace(headline)) return;
 
@@ -247,10 +248,10 @@ namespace XRNewsGlobe.News
             if (!ttsEnabled) return;
 
             Vector3 local = GlobeGeoUtils.LatLonToLocal(latDeg, lonDeg, globeLocalRadius + surfaceOffset);
-            PlayAtLocal(headline, countryName, local);
+            PlayAtLocal(headline, countryName, local, sentimentText);
         }
 
-        private void PlayAtLocal(string headline, string countryName, Vector3 globeLocalPos)
+        private void PlayAtLocal(string headline, string countryName, Vector3 globeLocalPos, string sentimentText)
         {
             EnsureAudioSource();
             ApplyAudioSourceSettings();
@@ -263,9 +264,10 @@ namespace XRNewsGlobe.News
             }
             audioSource.transform.localPosition = globeLocalPos;
 
-            // Stop anything currently playing AND cancel any in-flight chunk fetches,
-            // otherwise prefetched clips from the previous headline could still play.
-            Stop();
+            // Cancel any in-flight previous narration / fetches, but leave the
+            // loading clip alone — FetchAndPlayRoutine will transition from loading
+            // → ping → TTS so the user doesn't hear a gap.
+            CancelActiveNarration();
 
             FadeAmbientTo(ambientDuckedVolume);
 
@@ -273,7 +275,30 @@ namespace XRNewsGlobe.News
                 ? $"{countryName}. {headline}"
                 : headline;
 
-            activeRoutine = StartCoroutine(FetchAndPlayRoutine(toSpeak, headline));
+            string sentimentSubject = string.IsNullOrWhiteSpace(sentimentText) ? headline : sentimentText;
+
+            activeRoutine = StartCoroutine(FetchAndPlayRoutine(toSpeak, sentimentSubject));
+        }
+
+        private void CancelActiveNarration()
+        {
+            if (activeRoutine != null)
+            {
+                StopCoroutine(activeRoutine);
+                activeRoutine = null;
+            }
+            for (int i = 0; i < activeFetches.Count; i++)
+            {
+                if (activeFetches[i] != null) StopCoroutine(activeFetches[i]);
+            }
+            activeFetches.Clear();
+            // Only stop the audioSource if it's playing TTS (not the loading loop) —
+            // we want the loading clip to keep going until the new narration is ready.
+            if (audioSource != null && audioSource.isPlaying && audioSource.clip != loadingAudioClip)
+            {
+                audioSource.Stop();
+                audioSource.loop = false;
+            }
         }
 
         /// <summary>
@@ -396,7 +421,7 @@ namespace XRNewsGlobe.News
             public bool done;
         }
 
-        private IEnumerator FetchAndPlayRoutine(string text)
+        private IEnumerator FetchAndPlayRoutine(string text, string sentimentSubject)
         {
             List<string> chunks = (maxCharsPerRequest > 0)
                 ? SplitIntoSentenceChunks(text, maxCharsPerRequest)
@@ -412,6 +437,38 @@ namespace XRNewsGlobe.News
             // so playback runs back-to-back instead of fetch-then-play-then-fetch.
             var slots = new ChunkSlot[chunks.Count];
             StartFetch(chunks, slots, 0);
+
+            // Sentiment classification runs in parallel with chunk 0 fetch. The
+            // result drives the ping pitch played just before TTS.
+            string sentiment = null;
+            bool sentimentDone = false;
+            if (!string.IsNullOrWhiteSpace(sentimentSubject))
+            {
+                Coroutine sc = StartCoroutine(FetchSentimentRoutine(sentimentSubject, s =>
+                {
+                    sentiment = s;
+                    sentimentDone = true;
+                }));
+                activeFetches.Add(sc);
+            }
+            else
+            {
+                sentimentDone = true;
+            }
+
+            // Wait for sentiment OR timeout. Loading clip keeps looping the whole time.
+            float waited = 0f;
+            while (!sentimentDone && waited < sentimentTimeoutSeconds)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            float pingPitch = ResolvePingPitch(sentiment);
+
+            // Hand off from loading loop → ping → TTS.
+            StopLoading();
+            yield return PlayPingRoutine(pingPitch);
 
             for (int i = 0; i < chunks.Count; i++)
             {
@@ -441,6 +498,8 @@ namespace XRNewsGlobe.News
                 }
 
                 audioSource.clip = clip;
+                audioSource.loop = false;
+                audioSource.pitch = 1f;
                 audioSource.Play();
 
                 while (audioSource.isPlaying)
@@ -454,6 +513,74 @@ namespace XRNewsGlobe.News
             // Narration ran to completion — don't replay it on the next unmute.
             pendingHeadline = null;
             FadeAmbientTo(ambientVolume);
+        }
+
+        private float ResolvePingPitch(string sentiment)
+        {
+            if (sentiment == "positive") return positivePitch;
+            if (sentiment == "negative") return negativePitch;
+            return neutralPitch;
+        }
+
+        private IEnumerator PlayPingRoutine(float pitch)
+        {
+            if (pingAudioSource == null || pingAudioSource.clip == null) yield break;
+            pingAudioSource.pitch = pitch;
+            pingAudioSource.Play();
+            // Block TTS until the ping finishes. Higher pitch shortens playback;
+            // dividing by pitch keeps us aligned with what the user actually hears.
+            float dur = pingAudioSource.clip.length / Mathf.Max(0.01f, pitch);
+            yield return new WaitForSeconds(dur);
+        }
+
+        [Serializable]
+        private class SentimentRequestBody
+        {
+            public string text;
+        }
+
+        [Serializable]
+        private class SentimentResponse
+        {
+            public string status;
+            public string sentiment;
+            public string message;
+        }
+
+        private IEnumerator FetchSentimentRoutine(string text, Action<string> onDone)
+        {
+            string url = $"{backendUrl}/sentiment";
+            string json = JsonUtility.ToJson(new SentimentRequestBody { text = text });
+            byte[] bodyBytes = Encoding.UTF8.GetBytes(json);
+
+            using (UnityWebRequest req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
+            {
+                req.uploadHandler = new UploadHandlerRaw(bodyBytes) { contentType = "application/json" };
+                req.downloadHandler = new DownloadHandlerBuffer();
+                req.SetRequestHeader("Content-Type", "application/json");
+                // Independent of the in-routine race in FetchAndPlayRoutine —
+                // this is the network-level safety net.
+                req.timeout = Mathf.Max(2, Mathf.CeilToInt(sentimentTimeoutSeconds) + 2);
+                yield return req.SendWebRequest();
+
+                if (req.result != UnityWebRequest.Result.Success)
+                {
+                    Debug.LogWarning($"[SpatialNewsAudio] Sentiment fetch failed ({req.responseCode}): {req.error}");
+                    onDone(null);
+                    yield break;
+                }
+
+                try
+                {
+                    var resp = JsonUtility.FromJson<SentimentResponse>(req.downloadHandler.text);
+                    onDone(resp != null ? resp.sentiment : null);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning($"[SpatialNewsAudio] Sentiment parse failed: {e.Message}");
+                    onDone(null);
+                }
+            }
         }
 
         private void StartFetch(List<string> chunks, ChunkSlot[] slots, int idx)

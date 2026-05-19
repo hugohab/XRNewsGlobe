@@ -123,6 +123,10 @@ namespace WPM
                         panel.CountryIndex = countryIndex;
                         string countryName = Globe.countries[countryIndex].name;
                         panel.SetInformation("Loading news…", countryName);
+                        // Spatial loading cue from the country's position; keeps
+                        // looping until the article body is ready (handled inside
+                        // SpatialNewsAudio.FetchAndPlayRoutine).
+                        if (SpatialAudio != null) SpatialAudio.StartLoading(countryName);
                         LoadHeadlinesForPanel(panel, countryName);
                     }
                 }
@@ -156,11 +160,13 @@ namespace WPM
             if (NewsManager.Instance == null)
             {
                 target.SetInformation("News service unavailable.", countryName);
+                if (SpatialAudio != null) SpatialAudio.StopLoading();
                 return;
             }
             if (!CountryCodeMap.TryGet(countryName, out var lookup))
             {
                 target.SetInformation("News for this country isn't available on the free tier.", countryName);
+                if (SpatialAudio != null) SpatialAudio.StopLoading();
                 return;
             }
             NewsManager.Instance.GetTopArticles(
@@ -171,14 +177,18 @@ namespace WPM
                     if (entries == null || entries.Count == 0)
                     {
                         target.SetInformation("No headlines found.", countryName);
+                        if (SpatialAudio != null) SpatialAudio.StopLoading();
                         return;
                     }
                     target.SetHeadlines(entries);
+                    // Loading clip keeps looping intentionally — it stops only when
+                    // the user clicks a headline and the article body comes back.
                 },
                 err =>
                 {
                     if (target == null) return;
                     target.SetInformation($"Failed to load news.\n{err}", countryName);
+                    if (SpatialAudio != null) SpatialAudio.StopLoading();
                 });
         }
 

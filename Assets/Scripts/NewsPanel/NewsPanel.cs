@@ -92,7 +92,7 @@ namespace WPM
             ShowHeadlinesView();
         }
 
-        public void ShowArticle(string articleUrl, string fallbackBody)
+        public void ShowArticle(string articleUrl, string fallbackBody, string headlineTitle = null)
         {
             // Hide and dispose the headline list. Toggling the view GameObjects
             // handles the visible state for prefabs that wire HeadlinesView /
@@ -102,11 +102,13 @@ namespace WPM
             if (BodyText != null) BodyText.text = fallbackBody ?? string.Empty;
             ShowArticleView();
 
-            // Stop any TTS clip still playing from a previous article so we don't
-            // double-narrate when the user opens articles quickly.
-            if (SpatialAudio != null) SpatialAudio.Stop();
-
-            if (string.IsNullOrWhiteSpace(articleUrl) || NewsManager.Instance == null) return;
+            if (string.IsNullOrWhiteSpace(articleUrl) || NewsManager.Instance == null)
+            {
+                // No fetch will happen — the loading clip (if any) would never
+                // get stopped by the normal success path, so cut it here.
+                if (SpatialAudio != null) SpatialAudio.StopLoading();
+                return;
+            }
 
             NewsManager.Instance.GetArticle(
                 articleUrl,
@@ -119,10 +121,19 @@ namespace WPM
                         string country = (CountryIndex >= 0 && Globe != null && CountryIndex < Globe.countries.Length)
                             ? Globe.countries[CountryIndex].name
                             : null;
-                        SpatialAudio.PlayHeadline(extract.textContent, country);
+                        // PlayHeadline stops the loading clip internally once
+                        // sentiment is ready, then plays the ping + TTS.
+                        SpatialAudio.PlayHeadline(extract.textContent, country, headlineTitle);
+                    }
+                    else if (SpatialAudio != null)
+                    {
+                        SpatialAudio.StopLoading();
                     }
                 },
-                _ => { });
+                _ =>
+                {
+                    if (SpatialAudio != null) SpatialAudio.StopLoading();
+                });
         }
 
         public void Back()

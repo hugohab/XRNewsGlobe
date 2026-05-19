@@ -17,6 +17,6 @@ public class Headline : MonoBehaviour
 
     public void Open()
     {
-        if (Panel != null) Panel.ShowArticle(Url, Body);
+        if (Panel != null) Panel.ShowArticle(Url, Body, Title != null ? Title.text : null);
     }
 }
