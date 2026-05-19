@@ -71,6 +71,14 @@ namespace XRNewsGlobe.News
         private Coroutine activeRoutine;
         private readonly List<Coroutine> activeFetches = new List<Coroutine>();
 
+        // Remembered last narration request, so ToggleEnabled() can resume after
+        // the user mutes and unmutes mid-article.
+        private string pendingHeadline;
+        private string pendingCountryName;
+        private bool pendingHasLatLon;
+        private float pendingLat;
+        private float pendingLon;
+
         private void Awake()
         {
             if (globe == null)
@@ -116,7 +124,6 @@ namespace XRNewsGlobe.News
         /// <param name="countryName">Used to look up the country's centre on the globe (and optionally prefixed to the speech).</param>
         public void PlayHeadline(string headline, string countryName)
         {
-            if (!ttsEnabled) return;
             if (string.IsNullOrWhiteSpace(headline))
             {
                 Debug.LogWarning("[SpatialNewsAudio] PlayHeadline called with empty headline.");
@@ -127,6 +134,12 @@ namespace XRNewsGlobe.News
                 Debug.LogWarning("[SpatialNewsAudio] No globe assigned.");
                 return;
             }
+
+            // Remember so ToggleEnabled() can resume this if the user unmutes.
+            pendingHeadline = headline;
+            pendingCountryName = countryName;
+            pendingHasLatLon = false;
+            if (!ttsEnabled) return;
 
             int idx = globe.GetCountryIndex(countryName);
             if (idx < 0)
@@ -146,8 +159,15 @@ namespace XRNewsGlobe.News
         /// </summary>
         public void PlayHeadlineAtLatLon(string headline, string countryName, float latDeg, float lonDeg)
         {
-            if (!ttsEnabled) return;
             if (string.IsNullOrWhiteSpace(headline)) return;
+
+            pendingHeadline = headline;
+            pendingCountryName = countryName;
+            pendingHasLatLon = true;
+            pendingLat = latDeg;
+            pendingLon = lonDeg;
+            if (!ttsEnabled) return;
+
             Vector3 local = GlobeGeoUtils.LatLonToLocal(latDeg, lonDeg, globeLocalRadius + surfaceOffset);
             PlayAtLocal(headline, countryName, local);
         }
@@ -177,13 +197,28 @@ namespace XRNewsGlobe.News
         }
 
         /// <summary>
-        /// Flips <see cref="ttsEnabled"/> and stops any active playback when
-        /// disabling. Wire a UI button's OnClick to this method.
+        /// Flips <see cref="ttsEnabled"/>. When disabling, stops any active
+        /// playback. When enabling, restarts the most recent narration request
+        /// from the beginning so the user doesn't have to reload the article.
+        /// Wire a UI button's OnClick to this method.
         /// </summary>
         public void ToggleEnabled()
         {
             ttsEnabled = !ttsEnabled;
-            if (!ttsEnabled) Stop();
+            if (!ttsEnabled)
+            {
+                Stop();
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(pendingHeadline)) return;
+            if (pendingHasLatLon)
+            {
+                PlayHeadlineAtLatLon(pendingHeadline, pendingCountryName, pendingLat, pendingLon);
+            }
+            else
+            {
+                PlayHeadline(pendingHeadline, pendingCountryName);
+            }
         }
 
         /// <summary>Stops any active TTS playback and aborts any in-flight fetches.</summary>
@@ -272,6 +307,8 @@ namespace XRNewsGlobe.News
 
             activeFetches.Clear();
             activeRoutine = null;
+            // Narration ran to completion — don't replay it on the next unmute.
+            pendingHeadline = null;
         }
 
         private void StartFetch(List<string> chunks, ChunkSlot[] slots, int idx)
